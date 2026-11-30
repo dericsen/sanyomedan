@@ -3,6 +3,18 @@ import express, { type Request, type Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createApiApp } from './src/server/apiApp.ts';
+import { registerDbBackend } from './src/server/db.ts';
+import { sqliteBackend } from './src/server/dbSqlite.ts';
+
+const hasPostgres = Boolean(
+  process.env.DATABASE_URL_POOLED?.trim() ||
+    process.env.POSTGRES_URL?.trim() ||
+    process.env.DATABASE_URL?.trim()
+);
+
+if (!hasPostgres) {
+  registerDbBackend(sqliteBackend);
+}
 
 const PORT = Number(process.env.PORT) || 3000;
 const app = createApiApp();

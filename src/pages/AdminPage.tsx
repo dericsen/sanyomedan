@@ -34,10 +34,17 @@ export function AdminPage() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [rotatingCode, setRotatingCode] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadAdminStatus = () => {
+    setAuthError(null);
     void fetchAdminStatus()
       .then(setAuthStatus)
-      .catch(() => setAuthError('Unable to check admin configuration.'));
+      .catch((err) =>
+        setAuthError(err instanceof Error ? err.message : 'Unable to check admin configuration.')
+      );
+  };
+
+  useEffect(() => {
+    loadAdminStatus();
   }, []);
 
   const handleLoadOverview = async (bearer: string) => {
@@ -176,7 +183,20 @@ export function AdminPage() {
           </div>
 
           {!authStatus ? (
-            <p className="mt-4 text-sm text-neutral-400">Checking authentication status...</p>
+            authError ? (
+              <div className="mt-4 space-y-4">
+                <p className="text-sm text-rose-300">{authError}</p>
+                <button
+                  type="button"
+                  onClick={loadAdminStatus}
+                  className="px-4 py-2 rounded-sm bg-[#F4F4F0] text-[#0B0B0D] text-xs font-semibold hover:bg-white cursor-pointer"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : (
+              <p className="mt-4 text-sm text-neutral-400">Checking authentication status...</p>
+            )
           ) : !authStatus.configured ? (
             <form onSubmit={handleSetup} className="mt-5 space-y-4">
               <p className="text-sm text-neutral-300 leading-relaxed">

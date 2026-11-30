@@ -6,7 +6,11 @@ import {
   verifyAdminToken,
 } from './shared.ts';
 
-let sqlitePromise: Promise<ExhibitionDbBackend> | null = null;
+let registeredLocalBackend: ExhibitionDbBackend | null = null;
+
+export function registerDbBackend(backend: ExhibitionDbBackend): void {
+  registeredLocalBackend = backend;
+}
 
 async function getBackend(): Promise<ExhibitionDbBackend> {
   const hasPostgres = Boolean(
@@ -19,16 +23,13 @@ async function getBackend(): Promise<ExhibitionDbBackend> {
     return postgresBackend;
   }
 
-  if (process.env.VERCEL === '1' || process.env.VERCEL === 'true') {
-    throw new DatabaseConfigError(
-      'PostgreSQL database not configured for Vercel. Add DATABASE_URL (e.g. Neon, Supabase, or Vercel Postgres) in Vercel Environment Variables.'
-    );
+  if (registeredLocalBackend) {
+    return registeredLocalBackend;
   }
 
-  if (!sqlitePromise) {
-    sqlitePromise = import('./dbSqlite.ts').then((mod) => mod.sqliteBackend);
-  }
-  return sqlitePromise;
+  throw new DatabaseConfigError(
+    'PostgreSQL database not configured. Add DATABASE_URL_POOLED or DATABASE_URL in Vercel Environment Variables.'
+  );
 }
 
 export { DatabaseConfigError, issueAdminToken, verifyAdminToken };

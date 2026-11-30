@@ -1,6 +1,9 @@
 import crypto from 'node:crypto';
-import { Pool } from 'pg';
+import pg from 'pg';
 import { INITIAL_EXHIBITION_PROJECTS } from '../data/exhibitionData.ts';
+
+const { Pool } = pg;
+type PoolInstance = InstanceType<typeof Pool>;
 import type {
   AdminOverviewResponse,
   AdminProjectItem,
@@ -20,7 +23,7 @@ import {
   verifyScryptPassword,
 } from './shared.ts';
 
-let pool: Pool | null = null;
+let pool: PoolInstance | null = null;
 let initPromise: Promise<void> | null = null;
 
 function getConnectionString(): string {
@@ -34,7 +37,7 @@ function getConnectionString(): string {
   return url;
 }
 
-function getPool(): Pool {
+function getPool(): PoolInstance {
   if (!pool) {
     const connectionString = getConnectionString();
     const isLocal =
@@ -53,7 +56,7 @@ function getPool(): Pool {
   return pool;
 }
 
-async function ensureReady(): Promise<Pool> {
+async function ensureReady(): Promise<PoolInstance> {
   const pgPool = getPool();
   if (!initPromise) {
     initPromise = (async () => {
@@ -167,7 +170,7 @@ async function ensureReady(): Promise<Pool> {
   return pgPool;
 }
 
-async function resolveProjectCode(pgPool: Pool, inputCode: string): Promise<string | null> {
+async function resolveProjectCode(pgPool: PoolInstance, inputCode: string): Promise<string | null> {
   const cleaned = inputCode.trim().toUpperCase();
   if (!cleaned) return null;
 
@@ -189,7 +192,7 @@ async function resolveProjectCode(pgPool: Pool, inputCode: string): Promise<stri
   return null;
 }
 
-async function getAllActiveReviewsGrouped(pgPool: Pool): Promise<Map<string, ReviewRowDb[]>> {
+async function getAllActiveReviewsGrouped(pgPool: PoolInstance): Promise<Map<string, ReviewRowDb[]>> {
   const res = await pgPool.query<ReviewRowDb>(
     `SELECT id, project_code, visitor_name, rating, comment, is_hidden, created_at
      FROM reviews
@@ -206,7 +209,7 @@ async function getAllActiveReviewsGrouped(pgPool: Pool): Promise<Map<string, Rev
 }
 
 async function getActiveTapUnlock(
-  pgPool: Pool,
+  pgPool: PoolInstance,
   projectCode: string,
   fingerprintHash: string
 ): Promise<{ expires_at: string } | null> {

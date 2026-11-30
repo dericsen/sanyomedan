@@ -21,6 +21,19 @@ export function getVisitorToken(): string {
   }
 }
 
+async function extractApiError(res: Response, fallback: string): Promise<string> {
+  try {
+    const contentType = res.headers.get('content-type') ?? '';
+    if (contentType.includes('application/json')) {
+      const body = (await res.json()) as { error?: string };
+      if (body.error) return body.error;
+    }
+  } catch {
+    // ignore parse failure
+  }
+  return `${fallback} (HTTP ${res.status})`;
+}
+
 export async function fetchProjects(params?: {
   search?: string;
   category?: string;
@@ -34,7 +47,7 @@ export async function fetchProjects(params?: {
   const query = qs.toString();
   const res = await fetch(`/api/projects${query ? `?${query}` : ''}`);
   if (!res.ok) {
-    throw new Error('Failed to load exhibition projects.');
+    throw new Error(await extractApiError(res, 'Failed to load exhibition projects.'));
   }
   const data = (await res.json()) as { projects: ProjectWithRatings[] };
   return data.projects;
@@ -51,7 +64,7 @@ export async function fetchProjectDetail(code: string): Promise<ProjectDetailRes
     throw new Error('PROJECT_NOT_FOUND');
   }
   if (!res.ok) {
-    throw new Error('Failed to load project details.');
+    throw new Error(await extractApiError(res, 'Failed to load project details.'));
   }
   return (await res.json()) as ProjectDetailResponse;
 }
@@ -109,7 +122,9 @@ export async function fetchAdminStatus(): Promise<{
   source: 'env' | 'claimed' | 'unclaimed';
 }> {
   const res = await fetch('/api/admin/status');
-  if (!res.ok) throw new Error('Failed to check admin status.');
+  if (!res.ok) {
+    throw new Error(await extractApiError(res, 'Failed to check admin status.'));
+  }
   return (await res.json()) as {
     configured: boolean;
     source: 'env' | 'claimed' | 'unclaimed';

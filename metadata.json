@@ -1,0 +1,8 @@
+{
+  "name": "AXIS EXHIBITION — 3D Game Showcase",
+  "description": "Futuristic 3D interactive exhibition catalog for showcasing, launching, rating, and reviewing student-built web games.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

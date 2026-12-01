@@ -87,7 +87,7 @@ export function RatingSection({ detail, onUpdated, tapNotice }: RatingSectionPro
   return (
     <section
       aria-labelledby="rating-feedback-heading"
-      className="expo-panel rounded-sm p-6 sm:p-8"
+      className="expo-panel rounded-sm p-4 sm:p-8"
     >
       <div className="flex flex-col gap-2 border-b border-white/10 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -251,7 +251,7 @@ export function RatingSection({ detail, onUpdated, tapNotice }: RatingSectionPro
                       onMouseLeave={() => setHoverRating(0)}
                       onClick={() => setSelectedRating(starValue)}
                       aria-label={`Rate ${starValue} out of 5 stars`}
-                      className={`inline-flex items-center justify-center h-11 w-11 rounded-sm border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                      className={`inline-flex items-center justify-center h-12 w-12 sm:h-11 sm:w-11 rounded-sm border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                         isFilled
                           ? 'bg-[#FF3B1D]/15 border-[#FF3B1D] text-[#FF3B1D]'
                           : 'bg-[#131316] border-white/15 text-neutral-500 hover:border-white/40 hover:text-neutral-200'
@@ -264,7 +264,7 @@ export function RatingSection({ detail, onUpdated, tapNotice }: RatingSectionPro
                     </button>
                   );
                 })}
-                <span className="ml-2 text-xs font-mono-tabular text-neutral-400">
+                <span className="ml-1 sm:ml-2 text-xs font-mono-tabular text-neutral-400">
                   {selectedRating > 0 ? `${selectedRating} / 5 selected` : 'Select stars'}
                 </span>
               </div>
@@ -340,14 +340,14 @@ export function RatingSection({ detail, onUpdated, tapNotice }: RatingSectionPro
               </div>
             )}
 
-            <div className="flex items-center justify-between gap-4 pt-1">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 pt-1">
               <span className="text-xs text-neutral-500 font-mono-tabular">
                 {comment.length} / 1500 chars
               </span>
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-sm bg-[#F4F4F0] text-[#0B0B0D] text-sm font-semibold hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-sm bg-[#F4F4F0] text-[#0B0B0D] text-sm font-semibold hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Send className="h-4 w-4" aria-hidden="true" />
                 {submitting ? 'Submitting...' : 'Submit Feedback'}

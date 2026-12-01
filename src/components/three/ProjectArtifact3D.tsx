@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { Box, Layers } from 'lucide-react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { GameProject } from '../../types/exhibition.ts';
+import { useIsDesktop } from '../../hooks/useIsDesktop.ts';
 import { GameVisualPlate } from '../GameVisualPlate.tsx';
 
 interface ProjectArtifact3DProps {
@@ -142,9 +144,14 @@ function drawGameBoothScreen(
 
 export function ProjectArtifact3D({ project }: ProjectArtifact3DProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const isDesktop = useIsDesktop();
+  const [mobile3DEnabled, setMobile3DEnabled] = useState(false);
   const [webglFailed, setWebglFailed] = useState(false);
 
+  const shouldRender3D = isDesktop || mobile3DEnabled;
+
   useEffect(() => {
+    if (!shouldRender3D) return;
     const container = mountRef.current;
     if (!container) return;
 
@@ -428,10 +435,39 @@ export function ProjectArtifact3D({ project }: ProjectArtifact3DProps) {
         container.removeChild(renderer.domElement);
       }
     };
-  }, [project]);
+  }, [project, shouldRender3D]);
+
+  if (!shouldRender3D) {
+    return (
+      <div className="relative w-full h-[210px] rounded-sm overflow-hidden border border-white/10 bg-[#0E0E11]">
+        <GameVisualPlate project={project} />
+        <div className="pointer-events-none absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] font-mono-tabular">
+          <span className="px-2 py-0.5 rounded-sm bg-[#0B0B0D]/90 border border-white/10 text-[#FF3B1D] font-semibold">
+            {project.projectCode}
+          </span>
+          <span className="px-2 py-0.5 rounded-sm bg-[#0B0B0D]/90 border border-white/10 text-neutral-300">
+            {project.inputMode}
+          </span>
+        </div>
+        <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-2">
+          <span className="pointer-events-none px-2.5 py-1 rounded-sm bg-[#0B0B0D]/90 border border-white/10 text-[11px] font-mono-tabular text-neutral-400 truncate">
+            {project.category}
+          </span>
+          <button
+            type="button"
+            onClick={() => setMobile3DEnabled(true)}
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-[#131316]/95 border border-white/20 text-[11px] font-semibold text-[#F4F4F0] active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Box className="h-3.5 w-3.5 text-[#FF3B1D]" aria-hidden="true" />
+            3D Booth View
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="relative w-full h-[320px] sm:h-[360px] rounded-sm overflow-hidden border border-white/10 bg-[#0E0E11]">
+    <div className="relative w-full h-[300px] sm:h-[360px] rounded-sm overflow-hidden border border-white/10 bg-[#0E0E11]">
       {webglFailed ? (
         <GameVisualPlate project={project} />
       ) : (
@@ -440,6 +476,16 @@ export function ProjectArtifact3D({ project }: ProjectArtifact3DProps) {
       <div className="pointer-events-none absolute bottom-3 left-3 px-2.5 py-1 rounded-sm bg-[#0B0B0D]/90 border border-white/10 text-[11px] font-mono-tabular text-neutral-400">
         3D Exhibition Kiosk · Drag to orbit
       </div>
+      {!isDesktop && (
+        <button
+          type="button"
+          onClick={() => setMobile3DEnabled(false)}
+          className="absolute top-3 right-3 min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-[#0B0B0D]/90 border border-white/20 text-[11px] font-semibold text-neutral-200 cursor-pointer"
+        >
+          <Layers className="h-3.5 w-3.5 text-[#FF3B1D]" aria-hidden="true" />
+          2D Card
+        </button>
+      )}
     </div>
   );
 }

@@ -22,6 +22,7 @@ export function TiltProjectCard({ project }: TiltProjectCardProps) {
     (project.nimMember2 && project.nimMember2 !== '-' && project.nimMember2 !== '--' ? 1 : 0);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLAnchorElement>) => {
+    if (e.pointerType === 'touch') return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const el = cardRef.current;
     if (!el) return;
@@ -51,13 +52,13 @@ export function TiltProjectCard({ project }: TiltProjectCardProps) {
           ? 'transform 90ms ease-out, border-color 180ms ease'
           : 'transform 260ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease',
       }}
-      className="group flex flex-col justify-between expo-panel rounded-sm overflow-hidden hover:border-white/30 will-change-transform"
+      className="group flex flex-col justify-between expo-panel rounded-sm overflow-hidden hover:border-white/30 active:scale-[0.99] will-change-transform"
     >
       <div>
         {/* Correlated Procedural Schematic Header */}
-        <div className="relative h-36 w-full border-b border-white/10">
+        <div className="relative h-28 sm:h-36 w-full border-b border-white/10">
           <GameVisualPlate project={project} />
-          <div className="absolute top-3 left-4 right-4 flex items-center justify-between text-[11px] font-mono-tabular">
+          <div className="absolute top-2.5 sm:top-3 left-3.5 sm:left-4 right-3.5 sm:right-4 flex items-center justify-between text-[11px] font-mono-tabular">
             <span className="text-[#F4F4F0] font-semibold">{project.projectCode}</span>
             <span className={project.launchUrl ? 'text-neutral-300' : 'text-neutral-500'}>
               {project.launchUrl ? 'Web Build' : 'Booth Demo'}
@@ -66,7 +67,7 @@ export function TiltProjectCard({ project }: TiltProjectCardProps) {
         </div>
 
         {/* Card Body */}
-        <div className="p-5">
+        <div className="p-4 sm:p-5">
           {/* Zero-Pill Metadata */}
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-neutral-400">
             <span className="text-neutral-200">{project.category}</span>
@@ -74,18 +75,18 @@ export function TiltProjectCard({ project }: TiltProjectCardProps) {
             <span>{project.inputMode}</span>
           </div>
 
-          <h3 className="mt-2 font-display text-lg font-bold text-[#F4F4F0] group-hover:text-white transition-colors line-clamp-1">
+          <h3 className="mt-1.5 sm:mt-2 font-display text-base sm:text-lg font-bold text-[#F4F4F0] group-hover:text-white transition-colors line-clamp-1">
             {project.title}
           </h3>
 
-          <p className="mt-2 text-sm text-neutral-400 leading-relaxed line-clamp-2">
+          <p className="mt-1.5 sm:mt-2 text-xs sm:text-sm text-neutral-400 leading-relaxed line-clamp-2">
             {project.description}
           </p>
         </div>
       </div>
 
       {/* Card Footer */}
-      <div className="px-5 py-3.5 border-t border-white/10 flex items-center justify-between gap-3 text-xs">
+      <div className="px-4 sm:px-5 py-3 sm:py-3.5 border-t border-white/10 flex items-center justify-between gap-3 text-xs min-h-[44px]">
         <div className="min-w-0">
           <p className="text-neutral-200 font-medium truncate">{project.picName}</p>
           <p className="text-neutral-500 font-mono-tabular">

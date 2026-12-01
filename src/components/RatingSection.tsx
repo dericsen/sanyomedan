@@ -184,16 +184,16 @@ export function RatingSection({ detail, onUpdated, tapNotice }: RatingSectionPro
               <div className="space-y-4">
                 <div className="flex items-center gap-2.5 text-xs font-mono-tabular uppercase tracking-widest text-[#FF3B1D]">
                   <Lock className="h-4 w-4" aria-hidden="true" />
-                  <span>Booth NFC Verification Required</span>
+                  <span>Booth Verification Required (NFC / QR)</span>
                 </div>
 
                 <h3 className="font-display text-xl sm:text-2xl font-bold text-[#F4F4F0]">
-                  Tap the NFC card at this booth to rate
+                  Tap NFC or scan the booth QR code to rate
                 </h3>
 
                 <p className="text-sm text-neutral-300 leading-relaxed max-w-xl">
                   To ensure ratings only come from visitors who have tried the game on-site, rating and feedback submission for{' '}
-                  <span className="font-semibold text-white">{project.title}</span> is locked when browsing from the catalog.
+                  <span className="font-semibold text-white">{project.title}</span> requires tapping the booth NFC card or scanning the booth QR code.
                 </p>
 
                 {tapNotice?.type === 'error' && (
@@ -210,7 +210,7 @@ export function RatingSection({ detail, onUpdated, tapNotice }: RatingSectionPro
               <div className="border-t border-white/10 pt-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="flex items-center gap-2.5 text-sm text-neutral-200">
                   <Smartphone className="h-4 w-4 text-[#FF3B1D] shrink-0" aria-hidden="true" />
-                  <span>Ask the booth PIC ({project.picName}) for the NFC card after playing.</span>
+                  <span>Tap the NFC card or scan the QR poster at {project.picName}&apos;s booth after playing.</span>
                 </div>
                 <span className="text-xs font-mono-tabular text-neutral-500 shrink-0">
                   Booth {project.projectCode}
@@ -231,7 +231,7 @@ export function RatingSection({ detail, onUpdated, tapNotice }: RatingSectionPro
                 <span>
                   {tapNotice?.type === 'success'
                     ? tapNotice.text
-                    : `NFC booth pass active for ${project.projectCode}. You can submit 1 rating from this device.`}
+                    : `Booth pass active for ${project.projectCode}. You can submit 1 rating from this device.`}
                 </span>
               </div>
             )}

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ExternalLink, Gamepad2, Users, FileText, AlertTriangle } from 'lucide-react';
 import { fetchProjectDetail, unlockProjectWithNfcTap } from '../lib/api.ts';
-import type { ProjectDetailResponse } from '../types/exhibition.ts';
+import type { BoothAccessMethod, ProjectDetailResponse } from '../types/exhibition.ts';
 import { RatingSection } from '../components/RatingSection.tsx';
 import { ProjectArtifact3D } from '../components/three/ProjectArtifact3D.tsx';
 
@@ -24,7 +24,7 @@ export function ProjectDetailPage() {
     null
   );
 
-  const loadDetail = async (code: string, tapToken: string | null) => {
+  const loadDetail = async (code: string, tapToken: string | null, method: BoothAccessMethod) => {
     setLoading(true);
     setError(null);
     setNotFound(false);
@@ -33,11 +33,14 @@ export function ProjectDetailPage() {
     try {
       if (tapToken) {
         try {
-          const unlocked = await unlockProjectWithNfcTap(code, tapToken);
+          const unlocked = await unlockProjectWithNfcTap(code, tapToken, method);
           setDetail(unlocked);
           setTapNotice({
             type: 'success',
-            text: `NFC booth pass verified — rating is now unlocked for ${unlocked.project.projectCode}.`,
+            text:
+              method === 'qr'
+                ? `QR booth pass verified — rating is now unlocked for ${unlocked.project.projectCode}.`
+                : `NFC booth pass verified — rating is now unlocked for ${unlocked.project.projectCode}.`,
           });
           return;
         } catch (tapErr) {
@@ -46,7 +49,7 @@ export function ProjectDetailPage() {
             text:
               tapErr instanceof Error
                 ? tapErr.message
-                : 'Invalid NFC booth token. Please tap the physical NFC card at this booth.',
+                : 'Invalid booth token. Please tap the NFC card or scan the QR code at this booth.',
           });
         }
       }
@@ -69,10 +72,11 @@ export function ProjectDetailPage() {
     if (projectCode) {
       const params = new URLSearchParams(window.location.search);
       const tapToken = params.get('tap');
-      if (tapToken !== null) {
+      const method: BoothAccessMethod = params.get('via') === 'qr' ? 'qr' : 'nfc';
+      if (tapToken !== null || params.has('via')) {
         setSearchParams({}, { replace: true });
       }
-      void loadDetail(projectCode, tapToken);
+      void loadDetail(projectCode, tapToken, method);
     }
   }, [projectCode]);
 
@@ -208,7 +212,13 @@ export function ProjectDetailPage() {
               </div>
 
               <div className="mt-4 text-base text-neutral-200 leading-relaxed whitespace-pre-line max-w-prose">
-                {project.description}
+                {project.description.trim() ? (
+                  project.description
+                ) : (
+                  <p className="text-sm italic text-neutral-500">
+                    No written description provided in the catalog submission.
+                  </p>
+                )}
               </div>
             </div>
 

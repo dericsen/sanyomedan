@@ -86,6 +86,12 @@ async function ensureReady(): Promise<PoolInstance> {
         ALTER TABLE projects
           ADD COLUMN IF NOT EXISTS nfc_tap_token TEXT NOT NULL DEFAULT '';
 
+        ALTER TABLE projects
+          ADD COLUMN IF NOT EXISTS nfc_tap_count INTEGER NOT NULL DEFAULT 0;
+
+        ALTER TABLE projects
+          ADD COLUMN IF NOT EXISTS qr_scan_count INTEGER NOT NULL DEFAULT 0;
+
         CREATE TABLE IF NOT EXISTS reviews (
           id SERIAL PRIMARY KEY,
           project_code TEXT NOT NULL REFERENCES projects(project_code) ON DELETE CASCADE,
@@ -105,8 +111,23 @@ async function ensureReady(): Promise<PoolInstance> {
           fingerprint_hash TEXT NOT NULL,
           unlocked_at TEXT NOT NULL,
           expires_at TEXT NOT NULL,
+          unlock_method TEXT NOT NULL DEFAULT 'nfc',
           PRIMARY KEY (project_code, fingerprint_hash)
         );
+
+        ALTER TABLE nfc_unlocks
+          ADD COLUMN IF NOT EXISTS unlock_method TEXT NOT NULL DEFAULT 'nfc';
+
+        CREATE TABLE IF NOT EXISTS booth_access_logs (
+          id SERIAL PRIMARY KEY,
+          project_code TEXT NOT NULL REFERENCES projects(project_code) ON DELETE CASCADE,
+          access_method TEXT NOT NULL CHECK (access_method IN ('nfc', 'qr')),
+          fingerprint_hash TEXT NOT NULL,
+          created_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_booth_access_logs_lookup
+          ON booth_access_logs(project_code, fingerprint_hash, access_method);
 
         CREATE TABLE IF NOT EXISTS admin_config (
           key TEXT PRIMARY KEY,
@@ -127,7 +148,10 @@ async function ensureReady(): Promise<PoolInstance> {
             $11, $12, $13, $14, $15,
             $16, $17, $18, $19
           )
-          ON CONFLICT (project_code) DO NOTHING`,
+          ON CONFLICT (project_code) DO UPDATE
+            SET raw_link = EXCLUDED.raw_link,
+                launch_url = EXCLUDED.launch_url
+            WHERE TRIM(projects.raw_link) = '' AND TRIM(EXCLUDED.raw_link) <> ''`,
           [
             p.projectCode,
             p.excelRow,
@@ -320,22 +344,55 @@ export const postgresBackend: ExhibitionDbBackend = {
       return {
         ok: false,
         status: 403,
-        error: 'Invalid NFC booth token. Please tap the physical NFC card at this game booth.',
+        error: 'Invalid booth token. Please tap the NFC card or scan the QR code at this game booth.',
       };
     }
 
+    const accessMethod = params.method === 'qr' ? 'qr' : 'nfc';
     const fp = hashVisitorFingerprint(resolved, params.visitorToken);
     const now = Date.now();
     const unlockedAt = new Date(now).toISOString();
     const expiresAt = new Date(now + NFC_UNLOCK_DURATION_MS).toISOString();
 
     await pgPool.query(
-      `INSERT INTO nfc_unlocks (project_code, fingerprint_hash, unlocked_at, expires_at)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO nfc_unlocks (project_code, fingerprint_hash, unlocked_at, expires_at, unlock_method)
+       VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT (project_code, fingerprint_hash)
-       DO UPDATE SET unlocked_at = EXCLUDED.unlocked_at, expires_at = EXCLUDED.expires_at`,
-      [resolved, fp, unlockedAt, expiresAt]
+       DO UPDATE SET unlocked_at = EXCLUDED.unlocked_at,
+                     expires_at = EXCLUDED.expires_at,
+                     unlock_method = EXCLUDED.unlock_method`,
+      [resolved, fp, unlockedAt, expiresAt, accessMethod]
     );
+
+    const recentLog = await pgPool.query<{ created_at: string }>(
+      `SELECT created_at
+       FROM booth_access_logs
+       WHERE project_code = $1 AND fingerprint_hash = $2 AND access_method = $3
+       ORDER BY id DESC
+       LIMIT 1`,
+      [resolved, fp, accessMethod]
+    );
+    const lastTs = recentLog.rows[0] ? Date.parse(recentLog.rows[0].created_at) : 0;
+    const isDuplicateBurst = Number.isFinite(lastTs) && now - lastTs < 15_000;
+
+    if (!isDuplicateBurst) {
+      await pgPool.query(
+        `INSERT INTO booth_access_logs (project_code, access_method, fingerprint_hash, created_at)
+         VALUES ($1, $2, $3, $4)`,
+        [resolved, accessMethod, fp, unlockedAt]
+      );
+      if (accessMethod === 'qr') {
+        await pgPool.query(
+          'UPDATE projects SET qr_scan_count = COALESCE(qr_scan_count, 0) + 1 WHERE project_code = $1',
+          [resolved]
+        );
+      } else {
+        await pgPool.query(
+          'UPDATE projects SET nfc_tap_count = COALESCE(nfc_tap_count, 0) + 1 WHERE project_code = $1',
+          [resolved]
+        );
+      }
+    }
 
     const detail = await this.getPublicProjectDetail(resolved, params.visitorToken);
     if (!detail) {
@@ -390,7 +447,7 @@ export const postgresBackend: ExhibitionDbBackend = {
       return {
         ok: false,
         status: 403,
-        error: 'Rating is locked. Please tap the NFC card at this game booth to unlock rating.',
+        error: 'Rating is locked. Please tap the NFC card or scan the QR code at this game booth to unlock rating.',
       };
     }
 
@@ -460,6 +517,8 @@ export const postgresBackend: ExhibitionDbBackend = {
     const projects: AdminProjectItem[] = projRes.rows.map((row) => ({
       ...mapProjectRow(row, reviewsByCode.get(row.project_code) ?? []),
       nfcTapToken: row.nfc_tap_token,
+      nfcTapCount: Number(row.nfc_tap_count ?? 0),
+      qrScanCount: Number(row.qr_scan_count ?? 0),
     }));
 
     const titleByCode = new Map<string, string>();
@@ -492,6 +551,8 @@ export const postgresBackend: ExhibitionDbBackend = {
         visibleProjects: projects.filter((p) => p.isVisible).length,
         totalReviews: reviews.length,
         hiddenReviews: reviews.filter((r) => r.isHidden).length,
+        totalNfcTaps: projects.reduce((sum, p) => sum + p.nfcTapCount, 0),
+        totalQrScans: projects.reduce((sum, p) => sum + p.qrScanCount, 0),
       },
     };
   },

@@ -79,3 +79,31 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Crisp white-paper print sheet for booth QR cards (triggered anytime from Admin) */
+.qr-print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0b0b0d !important;
+  }
+
+  body.printing-qr-sheet header,
+  body.printing-qr-sheet main {
+    display: none !important;
+  }
+
+  body.printing-qr-sheet .qr-print-only {
+    display: block !important;
+  }
+}
+

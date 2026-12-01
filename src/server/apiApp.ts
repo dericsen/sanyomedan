@@ -103,7 +103,7 @@ export function createApiApp(): express.Express {
     '/api/projects/:code/unlock',
     asyncHandler(async (req: Request, res: Response) => {
       const code = String(req.params.code ?? '');
-      const body = req.body as { tapToken?: unknown; visitorToken?: unknown };
+      const body = req.body as { tapToken?: unknown; visitorToken?: unknown; method?: unknown };
       const visitorToken = (
         req.header('x-visitor-token') ??
         (typeof body.visitorToken === 'string' ? body.visitorToken : '')
@@ -115,14 +115,17 @@ export function createApiApp(): express.Express {
 
       const tapToken = typeof body.tapToken === 'string' ? body.tapToken.trim() : '';
       if (!tapToken || tapToken.length > 128) {
-        res.status(400).json({ error: 'Invalid NFC booth token.' });
+        res.status(400).json({ error: 'Invalid booth token.' });
         return;
       }
+
+      const method = body.method === 'qr' ? 'qr' : 'nfc';
 
       const result = await unlockProjectViaTap({
         codeOrId: code,
         tapToken,
         visitorToken,
+        method,
       });
 
       if (!result.ok) {

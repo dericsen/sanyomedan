@@ -279,19 +279,271 @@ export function GameVisualPlate({ project, className = '' }: GameVisualPlateProp
     }
 
     // 19: Pose Battle (Webcam Dual Pose Skeleton)
+    if (id === 19) {
+      return (
+        <g>
+          <rect x="44" y="20" width="212" height="104" fill="none" stroke={muted} strokeWidth="1" />
+          {/* Player 1 skeleton */}
+          <circle cx="104" cy="42" r="7" fill="none" stroke={bright} strokeWidth="1.4" />
+          <polyline points="84,54 104,58 124,44" fill="none" stroke={bright} strokeWidth="1.4" />
+          <line x1="104" y1="58" x2="104" y2="86" stroke={bright} strokeWidth="1.4" />
+          <polyline points="90,112 104,86 118,112" fill="none" stroke={bright} strokeWidth="1.4" />
+          {/* Player 2 skeleton */}
+          <circle cx="196" cy="42" r="7" fill="none" stroke={accent} strokeWidth="1.4" />
+          <polyline points="176,44 196,58 216,54" fill="none" stroke={accent} strokeWidth="1.4" />
+          <line x1="196" y1="58" x2="196" y2="86" stroke={accent} strokeWidth="1.4" />
+          <polyline points="182,112 196,86 210,112" fill="none" stroke={accent} strokeWidth="1.4" />
+        </g>
+      );
+    }
+
+    // 20: Zombie Outbreak 2 (Computer Vision FPS Reticle)
+    if (id === 20) {
+      return (
+        <g>
+          <rect x="52" y="20" width="196" height="104" fill="none" stroke={muted} strokeWidth="1" />
+          <circle cx="150" cy="72" r="34" fill="none" stroke={accent} strokeWidth="1.5" strokeDasharray="6 4" />
+          <circle cx="150" cy="72" r="10" fill="none" stroke={bright} strokeWidth="1.5" />
+          <line x1="96" y1="72" x2="134" y2="72" stroke={bright} strokeWidth="1.2" />
+          <line x1="166" y1="72" x2="204" y2="72" stroke={bright} strokeWidth="1.2" />
+          <line x1="150" y1="26" x2="150" y2="56" stroke={bright} strokeWidth="1.2" />
+          <line x1="150" y1="88" x2="150" y2="118" stroke={bright} strokeWidth="1.2" />
+          <text x="64" y="38" fill={accent} fontSize="9" fontFamily="JetBrains Mono">CV-AIM LOCK</text>
+        </g>
+      );
+    }
+
+    // 21: Prop Hunt Sibandang (Lake Toba Island Map & Hidden Props)
+    if (id === 21) {
+      return (
+        <g>
+          <path d="M56 96 Q98 32 156 44 Q212 52 242 88 Q190 116 122 110 Z" fill="rgba(255,255,255,0.03)" stroke={bright} strokeWidth="1.3" />
+          <polygon points="148,54 166,70 130,70" fill="none" stroke={accent} strokeWidth="1.5" />
+          <rect x="136" y="70" width="24" height="16" fill="none" stroke={bright} strokeWidth="1.2" />
+          <circle cx="96" cy="82" r="7" fill="none" stroke={muted} strokeWidth="1.2" strokeDasharray="3 2" />
+          <circle cx="204" cy="78" r="7" fill="none" stroke={accent} strokeWidth="1.2" />
+          <text x="58" y="34" fill={muted} fontSize="9" fontFamily="JetBrains Mono">SIBANDANG · TOBA</text>
+        </g>
+      );
+    }
+
+    // 22: Gyris: Gyro Tetris (Tilted Tetromino + Gyro Axis)
+    if (id === 22) {
+      return (
+        <g>
+          <rect x="92" y="18" width="116" height="108" fill="none" stroke={muted} strokeWidth="1" />
+          <g transform="rotate(-8 150 64)">
+            <rect x="128" y="38" width="22" height="22" fill="rgba(255,59,29,0.22)" stroke={accent} strokeWidth="1.4" />
+            <rect x="150" y="38" width="22" height="22" fill="rgba(255,59,29,0.22)" stroke={accent} strokeWidth="1.4" />
+            <rect x="150" y="60" width="22" height="22" fill="rgba(255,59,29,0.22)" stroke={accent} strokeWidth="1.4" />
+            <rect x="172" y="60" width="22" height="22" fill="rgba(255,59,29,0.22)" stroke={accent} strokeWidth="1.4" />
+          </g>
+          <rect x="98" y="102" width="24" height="20" fill="#18181D" stroke={bright} strokeWidth="1" />
+          <rect x="124" y="102" width="24" height="20" fill="#18181D" stroke={bright} strokeWidth="1" />
+          <text x="218" y="40" fill={accent} fontSize="9" fontFamily="JetBrains Mono">GYRO</text>
+        </g>
+      );
+    }
+
+    // 23: ARCADE HUB (Multi-Game Portal Grid)
+    if (id === 23) {
+      return (
+        <g>
+          {[0, 1, 2].map((i) => (
+            <g key={i}>
+              <rect
+                x={42 + i * 74}
+                y="26"
+                width="66"
+                height="92"
+                rx="2"
+                fill="#141418"
+                stroke={i === 1 ? accent : bright}
+                strokeWidth={i === 1 ? 1.5 : 1}
+              />
+              <rect x={52 + i * 74} y="38" width="46" height="32" fill={subtle} stroke={muted} />
+              <circle cx={75 + i * 74} cy="92" r="6" fill={i === 1 ? accent : muted} />
+            </g>
+          ))}
+        </g>
+      );
+    }
+
+    // 24: slay od odivene (Crystal Tower Roguelike Deckbuilder)
+    if (id === 24) {
+      return (
+        <g>
+          <polygon points="150,18 168,54 150,78 132,54" fill="rgba(255,59,29,0.16)" stroke={accent} strokeWidth="1.4" />
+          {[0, 1, 2].map((c) => (
+            <rect
+              key={c}
+              x={84 + c * 46}
+              y={74 + (c === 1 ? -6 : 2)}
+              width="38"
+              height="52"
+              rx="2"
+              fill="#15151A"
+              stroke={c === 1 ? accent : bright}
+              strokeWidth="1.2"
+            />
+          ))}
+        </g>
+      );
+    }
+
+    // 25: GhostHunter (Spectral Radar)
+    if (id === 25) {
+      return (
+        <g>
+          <circle cx="150" cy="72" r="46" fill="none" stroke={muted} strokeWidth="1" />
+          <circle cx="150" cy="72" r="24" fill="none" stroke={accent} strokeWidth="1.2" strokeDasharray="4 3" />
+          <path d="M138 78 Q150 48 162 78 L156 74 L150 80 L144 74 Z" fill="rgba(244,244,240,0.16)" stroke={bright} strokeWidth="1.3" />
+          <circle cx="192" cy="48" r="4" fill={accent} />
+        </g>
+      );
+    }
+
+    // 26: PixelGrind (Pixel Sword & Slime Waves)
+    if (id === 26) {
+      return (
+        <g>
+          <line x1="126" y1="96" x2="174" y2="48" stroke={bright} strokeWidth="3" />
+          <line x1="126" y1="78" x2="144" y2="96" stroke={accent} strokeWidth="2.5" />
+          {[
+            [68, 44],
+            [224, 46],
+            [74, 104],
+            [228, 102],
+          ].map(([cx, cy], idx) => (
+            <rect key={idx} x={cx - 8} y={cy - 6} width="16" height="12" rx="3" fill="rgba(255,59,29,0.22)" stroke={accent} strokeWidth="1.2" />
+          ))}
+        </g>
+      );
+    }
+
+    // 27: Kensei - Blades of Yomi (Samurai Parry Duel)
+    if (id === 27) {
+      return (
+        <g>
+          <line x1="78" y1="106" x2="198" y2="34" stroke={bright} strokeWidth="2.2" />
+          <line x1="222" y1="106" x2="102" y2="34" stroke={accent} strokeWidth="2.2" />
+          <circle cx="150" cy="63" r="14" fill="none" stroke={accent} strokeWidth="1.4" strokeDasharray="3 3" />
+          <text x="150" y="124" textAnchor="middle" fill={muted} fontSize="9" fontFamily="JetBrains Mono">PARRY · POSTURE</text>
+        </g>
+      );
+    }
+
+    // 28: Subway Surfer (3-Lane Motion Runner)
+    if (id === 28) {
+      return (
+        <g>
+          <line x1="92" y1="20" x2="48" y2="128" stroke={muted} strokeWidth="1.2" />
+          <line x1="150" y1="20" x2="150" y2="128" stroke={subtle} strokeWidth="1" strokeDasharray="4 4" />
+          <line x1="208" y1="20" x2="252" y2="128" stroke={muted} strokeWidth="1.2" />
+          <rect x="132" y="76" width="36" height="26" fill="#18181D" stroke={accent} strokeWidth="1.5" />
+          <circle cx="102" cy="96" r="8" fill={bright} />
+          <text x="64" y="34" fill={accent} fontSize="9" fontFamily="JetBrains Mono">WEBCAM</text>
+        </g>
+      );
+    }
+
+    // 29: Uno-stacko (3D Block Tower + Hand Calibration)
+    if (id === 29) {
+      return (
+        <g>
+          {[0, 1, 2, 3, 4].map((row) => (
+            <g key={row}>
+              <rect
+                x={108 + (row === 2 ? 18 : 0)}
+                y={28 + row * 18}
+                width="84"
+                height="14"
+                fill={row === 2 ? 'rgba(255,59,29,0.2)' : '#16161B'}
+                stroke={row === 2 ? accent : bright}
+                strokeWidth="1.2"
+              />
+            </g>
+          ))}
+          <text x="150" y="132" textAnchor="middle" fill={muted} fontSize="9" fontFamily="JetBrains Mono">STACKO TOWER</text>
+        </g>
+      );
+    }
+
+    // 30: CarbonClash (CO2 Emission Gauge Clash)
+    if (id === 30) {
+      return (
+        <g>
+          <path d="M84 96 A66 66 0 0 1 216 96" fill="none" stroke={muted} strokeWidth="3" />
+          <path d="M150 30 A66 66 0 0 1 216 96" fill="none" stroke={accent} strokeWidth="3" />
+          <line x1="150" y1="96" x2="188" y2="52" stroke={bright} strokeWidth="2" />
+          <circle cx="150" cy="96" r="6" fill={accent} />
+          <text x="150" y="120" textAnchor="middle" fill={bright} fontSize="10" fontFamily="JetBrains Mono">CO₂ CLASH</text>
+        </g>
+      );
+    }
+
+    // 31: Buah!! - Gabung Buah Nusantara (Merge Fruit Orbs)
+    if (id === 31) {
+      return (
+        <g>
+          <rect x="76" y="20" width="148" height="104" fill="none" stroke={muted} strokeWidth="1.2" />
+          <line x1="76" y1="40" x2="224" y2="40" stroke={accent} strokeWidth="1" strokeDasharray="4 3" />
+          <circle cx="116" cy="94" r="18" fill="rgba(255,255,255,0.06)" stroke={bright} strokeWidth="1.4" />
+          <circle cx="158" cy="88" r="22" fill="rgba(255,59,29,0.16)" stroke={accent} strokeWidth="1.5" />
+          <circle cx="196" cy="100" r="13" fill="rgba(255,255,255,0.06)" stroke={bright} strokeWidth="1.3" />
+          <circle cx="150" cy="30" r="7" fill={accent} />
+        </g>
+      );
+    }
+
+    // 32: Cacing Cacing Naga Naga: Gambit of the Cursed (Dragon Arena Co-op)
+    if (id === 32) {
+      return (
+        <g>
+          <ellipse cx="150" cy="80" rx="92" ry="38" fill="none" stroke={muted} strokeWidth="1.2" />
+          <path d="M84 90 Q114 54 148 76 T214 62" fill="none" stroke={accent} strokeWidth="3" />
+          <circle cx="216" cy="62" r="7" fill={bright} />
+          <polygon points="150,24 162,42 150,50 138,42" fill="rgba(255,59,29,0.22)" stroke={accent} strokeWidth="1.3" />
+          <text x="150" y="132" textAnchor="middle" fill={muted} fontSize="9" fontFamily="JetBrains Mono">CO-OP ARENA · DRAGON</text>
+        </g>
+      );
+    }
+
+    // 33: Your Past Life (Shadow Timeline Loop & Portal)
+    if (id === 33) {
+      return (
+        <g>
+          <ellipse cx="204" cy="72" rx="20" ry="38" fill="rgba(255,59,29,0.12)" stroke={accent} strokeWidth="1.5" />
+          <rect x="76" y="54" width="22" height="36" fill="none" stroke={muted} strokeWidth="1.3" strokeDasharray="3 2" />
+          <rect x="128" y="54" width="22" height="36" fill="#18181D" stroke={bright} strokeWidth="1.5" />
+          <path d="M98 72 L124 72" stroke={accent} strokeWidth="1.4" strokeDasharray="3 2" />
+          <text x="150" y="128" textAnchor="middle" fill={muted} fontSize="9" fontFamily="JetBrains Mono">SHADOW LOOP</text>
+        </g>
+      );
+    }
+
+    // 34: Liga Kampunk (11v11 Football Pitch)
+    if (id === 34) {
+      return (
+        <g>
+          <rect x="48" y="22" width="204" height="100" fill="none" stroke={bright} strokeWidth="1.3" />
+          <line x1="150" y1="22" x2="150" y2="122" stroke={muted} strokeWidth="1.2" />
+          <circle cx="150" cy="72" r="20" fill="none" stroke={muted} strokeWidth="1.2" />
+          <rect x="48" y="48" width="24" height="48" fill="none" stroke={muted} strokeWidth="1" />
+          <rect x="228" y="48" width="24" height="48" fill="none" stroke={muted} strokeWidth="1" />
+          <circle cx="150" cy="72" r="4" fill={accent} />
+        </g>
+      );
+    }
+
+    // 35: Street Hoops 2027 (Street Basketball Court & Hoop)
     return (
       <g>
-        <rect x="44" y="20" width="212" height="104" fill="none" stroke={muted} strokeWidth="1" />
-        {/* Player 1 skeleton */}
-        <circle cx="104" cy="42" r="7" fill="none" stroke={bright} strokeWidth="1.4" />
-        <polyline points="84,54 104,58 124,44" fill="none" stroke={bright} strokeWidth="1.4" />
-        <line x1="104" y1="58" x2="104" y2="86" stroke={bright} strokeWidth="1.4" />
-        <polyline points="90,112 104,86 118,112" fill="none" stroke={bright} strokeWidth="1.4" />
-        {/* Player 2 skeleton */}
-        <circle cx="196" cy="42" r="7" fill="none" stroke={accent} strokeWidth="1.4" />
-        <polyline points="176,44 196,58 216,54" fill="none" stroke={accent} strokeWidth="1.4" />
-        <line x1="196" y1="58" x2="196" y2="86" stroke={accent} strokeWidth="1.4" />
-        <polyline points="182,112 196,86 210,112" fill="none" stroke={accent} strokeWidth="1.4" />
+        <rect x="52" y="22" width="196" height="100" fill="none" stroke={muted} strokeWidth="1.2" />
+        <path d="M92 22 A58 58 0 0 0 208 22" fill="none" stroke={bright} strokeWidth="1.3" />
+        <circle cx="150" cy="54" r="14" fill="rgba(255,59,29,0.18)" stroke={accent} strokeWidth="1.8" />
+        <line x1="126" y1="32" x2="174" y2="32" stroke={bright} strokeWidth="2.5" />
+        <text x="150" y="106" textAnchor="middle" fill={muted} fontSize="9" fontFamily="JetBrains Mono">STREET HOOPS · 2027</text>
       </g>
     );
   };

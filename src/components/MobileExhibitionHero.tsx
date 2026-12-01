@@ -25,14 +25,14 @@ export function MobileExhibitionHero({
         ? projects.filter((p) => p.category === activeCategory)
         : projects;
     const featuredFirst = [...pool].sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
-    return featuredFirst.slice(0, 8);
+    return featuredFirst.slice(0, 10);
   }, [projects, activeCategory]);
 
   return (
     <div className="relative bg-[#0B0B0D] expo-grid-bg">
       <div className="mx-auto max-w-[1440px] px-4 pt-6 pb-8">
         <p className="text-[11px] font-mono-tabular uppercase tracking-widest text-[#FF3B1D]">
-          Mobile Exhibition Guide · {projects.length || 19} Booths
+          Mobile Exhibition Guide · {projects.length || 35} Booths
         </p>
 
         <h1 className="mt-2 font-display text-3xl font-bold leading-[1.08] text-[#F4F4F0] text-balance">

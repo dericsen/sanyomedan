@@ -58,8 +58,8 @@ function drawGameBoothScreen(
   // Animated game-correlated visual schematic in center
   ctx.save();
   const id = project.excelId;
-  if (id === 3 || id === 10) {
-    // Radar / Control Tower sweep
+  if (id === 3 || id === 10 || id === 20 || id === 25 || id === 34) {
+    // Radar / Control Tower / Pitch Sweep
     ctx.strokeStyle = 'rgba(244,244,240,0.28)';
     [40, 72, 104].forEach((r) => {
       ctx.beginPath();
@@ -72,8 +72,8 @@ function drawGameBoothScreen(
     ctx.moveTo(256, 175);
     ctx.lineTo(256 + Math.cos(t * 1.4) * 104, 175 + Math.sin(t * 1.4) * 104);
     ctx.stroke();
-  } else if (id === 4 || id === 1) {
-    // 360 Tunnel rings or falling typing keys
+  } else if (id === 4 || id === 1 || id === 23 || id === 28 || id === 35) {
+    // 360 Tunnel rings / Arcade / Hoop
     for (let i = 0; i < 5; i++) {
       const progress = ((i / 5) + t * 0.22) % 1;
       const r = 18 + progress * 105;
@@ -83,15 +83,15 @@ function drawGameBoothScreen(
       ctx.arc(256, 175, r, 0, Math.PI * 2);
       ctx.stroke();
     }
-  } else if (id === 8 || id === 11 || id === 19) {
-    // Voice / Motion waveform
+  } else if (id === 8 || id === 11 || id === 19 || id === 22) {
+    // Voice / Motion / Gyro waveform
     for (let i = 0; i < 16; i++) {
       const barH = 18 + Math.abs(Math.sin(t * 3 + i * 0.55)) * 74;
       ctx.fillStyle = barH > 72 ? '#FF3B1D' : 'rgba(244,244,240,0.45)';
       ctx.fillRect(104 + i * 19, 224 - barH, 10, barH);
     }
-  } else if (id === 2 || id === 7 || id === 18) {
-    // Puzzle Grid Blocks
+  } else if (id === 2 || id === 7 || id === 18 || id === 24 || id === 29 || id === 30 || id === 31) {
+    // Puzzle Grid / Deck / Stack / Merge Blocks
     for (let c = 0; c < 5; c++) {
       for (let r = 0; r < 3; r++) {
         const active = (c + r + Math.floor(t)) % 4 === 0;

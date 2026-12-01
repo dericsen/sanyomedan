@@ -1,3 +1,4 @@
+import type { BoothAccessMethod } from '../types/exhibition.ts';
 import { postgresBackend } from './dbPostgres.ts';
 import {
   DatabaseConfigError,
@@ -49,6 +50,7 @@ export async function unlockProjectViaTap(params: {
   codeOrId: string;
   tapToken: string;
   visitorToken: string;
+  method?: BoothAccessMethod;
 }) {
   return (await getBackend()).unlockProjectViaTap(params);
 }

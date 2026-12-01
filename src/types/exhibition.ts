@@ -67,8 +67,12 @@ export interface ProjectDetailResponse {
   tapUnlockExpiresAt: string | null;
 }
 
+export type BoothAccessMethod = 'nfc' | 'qr';
+
 export interface AdminProjectItem extends ProjectWithRatings {
   nfcTapToken: string;
+  nfcTapCount: number;
+  qrScanCount: number;
 }
 
 export interface AdminOverviewResponse {
@@ -79,5 +83,7 @@ export interface AdminOverviewResponse {
     visibleProjects: number;
     totalReviews: number;
     hiddenReviews: number;
+    totalNfcTaps: number;
+    totalQrScans: number;
   };
 }

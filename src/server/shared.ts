@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type {
   AdminOverviewResponse,
   ArtifactKind,
+  BoothAccessMethod,
   ExhibitionCategory,
   ProjectDetailResponse,
   ProjectWithRatings,
@@ -30,6 +31,8 @@ export interface ProjectRowDb {
   is_featured: number;
   is_visible: number;
   nfc_tap_token: string;
+  nfc_tap_count?: number;
+  qr_scan_count?: number;
 }
 
 export interface ReviewRowDb {
@@ -52,6 +55,7 @@ export interface ExhibitionDbBackend {
     codeOrId: string;
     tapToken: string;
     visitorToken: string;
+    method?: BoothAccessMethod;
   }): Promise<
     | { ok: true; detail: ProjectDetailResponse }
     | { ok: false; status: number; error: string }

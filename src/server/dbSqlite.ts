@@ -75,9 +75,22 @@ db.exec(`
     fingerprint_hash TEXT NOT NULL,
     unlocked_at TEXT NOT NULL,
     expires_at TEXT NOT NULL,
+    unlock_method TEXT NOT NULL DEFAULT 'nfc',
     PRIMARY KEY (project_code, fingerprint_hash),
     FOREIGN KEY (project_code) REFERENCES projects(project_code) ON DELETE CASCADE
   );
+
+  CREATE TABLE IF NOT EXISTS booth_access_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_code TEXT NOT NULL,
+    access_method TEXT NOT NULL CHECK(access_method IN ('nfc', 'qr')),
+    fingerprint_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (project_code) REFERENCES projects(project_code) ON DELETE CASCADE
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_booth_access_logs_lookup
+    ON booth_access_logs(project_code, fingerprint_hash, access_method);
 
   CREATE TABLE IF NOT EXISTS admin_config (
     key TEXT PRIMARY KEY,
@@ -91,6 +104,20 @@ const projectColumns = db
 
 if (!projectColumns.some((col) => col.name === 'nfc_tap_token')) {
   db.exec("ALTER TABLE projects ADD COLUMN nfc_tap_token TEXT NOT NULL DEFAULT ''");
+}
+if (!projectColumns.some((col) => col.name === 'nfc_tap_count')) {
+  db.exec('ALTER TABLE projects ADD COLUMN nfc_tap_count INTEGER NOT NULL DEFAULT 0');
+}
+if (!projectColumns.some((col) => col.name === 'qr_scan_count')) {
+  db.exec('ALTER TABLE projects ADD COLUMN qr_scan_count INTEGER NOT NULL DEFAULT 0');
+}
+
+const unlockColumns = db
+  .prepare('PRAGMA table_info(nfc_unlocks)')
+  .all() as unknown as { name: string }[];
+
+if (!unlockColumns.some((col) => col.name === 'unlock_method')) {
+  db.exec("ALTER TABLE nfc_unlocks ADD COLUMN unlock_method TEXT NOT NULL DEFAULT 'nfc'");
 }
 
 const insertProjectStmt = db.prepare(`
@@ -106,6 +133,10 @@ const insertProjectStmt = db.prepare(`
     ?, ?, ?, ?
   )
 `);
+
+const backfillLinkStmt = db.prepare(
+  "UPDATE projects SET raw_link = ?, launch_url = ? WHERE project_code = ? AND TRIM(raw_link) = ''"
+);
 
 for (const p of INITIAL_EXHIBITION_PROJECTS) {
   insertProjectStmt.run(
@@ -129,6 +160,9 @@ for (const p of INITIAL_EXHIBITION_PROJECTS) {
     p.isVisible ? 1 : 0,
     generateNfcTapToken()
   );
+  if (p.rawLink.trim()) {
+    backfillLinkStmt.run(p.rawLink, p.launchUrl, p.projectCode);
+  }
 }
 
 const missingTokenRows = db
@@ -285,21 +319,54 @@ export const sqliteBackend: ExhibitionDbBackend = {
       return {
         ok: false,
         status: 403,
-        error: 'Invalid NFC booth token. Please tap the physical NFC card at this game booth.',
+        error: 'Invalid booth token. Please tap the NFC card or scan the QR code at this game booth.',
       };
     }
 
+    const accessMethod = params.method === 'qr' ? 'qr' : 'nfc';
     const fp = hashVisitorFingerprint(resolved, params.visitorToken);
     const now = Date.now();
     const unlockedAt = new Date(now).toISOString();
     const expiresAt = new Date(now + NFC_UNLOCK_DURATION_MS).toISOString();
 
     db.prepare(
-      `INSERT INTO nfc_unlocks (project_code, fingerprint_hash, unlocked_at, expires_at)
-       VALUES (?, ?, ?, ?)
+      `INSERT INTO nfc_unlocks (project_code, fingerprint_hash, unlocked_at, expires_at, unlock_method)
+       VALUES (?, ?, ?, ?, ?)
        ON CONFLICT(project_code, fingerprint_hash)
-       DO UPDATE SET unlocked_at = excluded.unlocked_at, expires_at = excluded.expires_at`
-    ).run(resolved, fp, unlockedAt, expiresAt);
+       DO UPDATE SET unlocked_at = excluded.unlocked_at,
+                     expires_at = excluded.expires_at,
+                     unlock_method = excluded.unlock_method`
+    ).run(resolved, fp, unlockedAt, expiresAt, accessMethod);
+
+    const recentLog = db
+      .prepare(
+        `SELECT created_at
+         FROM booth_access_logs
+         WHERE project_code = ? AND fingerprint_hash = ? AND access_method = ?
+         ORDER BY id DESC
+         LIMIT 1`
+      )
+      .get(resolved, fp, accessMethod) as { created_at: string } | undefined;
+
+    const lastTs = recentLog ? Date.parse(recentLog.created_at) : 0;
+    const isDuplicateBurst = Number.isFinite(lastTs) && now - lastTs < 15_000;
+
+    if (!isDuplicateBurst) {
+      db.prepare(
+        `INSERT INTO booth_access_logs (project_code, access_method, fingerprint_hash, created_at)
+         VALUES (?, ?, ?, ?)`
+      ).run(resolved, accessMethod, fp, unlockedAt);
+
+      if (accessMethod === 'qr') {
+        db.prepare(
+          'UPDATE projects SET qr_scan_count = COALESCE(qr_scan_count, 0) + 1 WHERE project_code = ?'
+        ).run(resolved);
+      } else {
+        db.prepare(
+          'UPDATE projects SET nfc_tap_count = COALESCE(nfc_tap_count, 0) + 1 WHERE project_code = ?'
+        ).run(resolved);
+      }
+    }
 
     const detail = await this.getPublicProjectDetail(resolved, params.visitorToken);
     if (!detail) {
@@ -351,7 +418,7 @@ export const sqliteBackend: ExhibitionDbBackend = {
       return {
         ok: false,
         status: 403,
-        error: 'Rating is locked. Please tap the NFC card at this game booth to unlock rating.',
+        error: 'Rating is locked. Please tap the NFC card or scan the QR code at this game booth to unlock rating.',
       };
     }
 
@@ -416,6 +483,8 @@ export const sqliteBackend: ExhibitionDbBackend = {
     const projects: AdminProjectItem[] = projectRows.map((row) => ({
       ...mapProjectRow(row, reviewsByCode.get(row.project_code) ?? []),
       nfcTapToken: row.nfc_tap_token,
+      nfcTapCount: Number(row.nfc_tap_count ?? 0),
+      qrScanCount: Number(row.qr_scan_count ?? 0),
     }));
 
     const titleByCode = new Map<string, string>();
@@ -450,6 +519,8 @@ export const sqliteBackend: ExhibitionDbBackend = {
         visibleProjects: projects.filter((p) => p.isVisible).length,
         totalReviews: reviews.length,
         hiddenReviews: reviews.filter((r) => r.isHidden).length,
+        totalNfcTaps: projects.reduce((sum, p) => sum + p.nfcTapCount, 0),
+        totalQrScans: projects.reduce((sum, p) => sum + p.qrScanCount, 0),
       },
     };
   },

@@ -201,8 +201,8 @@ export function ExhibitionStage3D({ projects, activeCategory }: ExhibitionStage3
     scene.fog = new THREE.FogExp2('#0B0B0D', 0.042);
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-    camera.position.set(0, 4.4, 11.5);
-    const currentLook = new THREE.Vector3(0, 1.1, -1.2);
+    camera.position.set(0, 4.7, 12.8);
+    const currentLook = new THREE.Vector3(0, 1.1, -1.4);
     camera.lookAt(currentLook);
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
@@ -252,7 +252,7 @@ export function ExhibitionStage3D({ projects, activeCategory }: ExhibitionStage3
     const archGridGroup = new THREE.Group();
     scene.add(archGridGroup);
 
-    const floorDatumGrid = new THREE.GridHelper(32, 32, 0x3f3f46, 0x1e1e24);
+    const floorDatumGrid = new THREE.GridHelper(38, 38, 0x3f3f46, 0x1e1e24);
     floorDatumGrid.position.y = 0.01;
     archGridGroup.add(floorDatumGrid);
 
@@ -261,39 +261,39 @@ export function ExhibitionStage3D({ projects, activeCategory }: ExhibitionStage3
       transparent: true,
       opacity: 0.45,
     });
-    const bayBoxGeo = new THREE.BoxGeometry(16, 4.2, 7.6);
+    const bayBoxGeo = new THREE.BoxGeometry(20, 4.4, 10.6);
     const bayEdges = new THREE.EdgesGeometry(bayBoxGeo);
     bayBoxGeo.dispose();
     const outerStructuralBay = new THREE.LineSegments(bayEdges, trussLineMat);
-    outerStructuralBay.position.set(0, 2.1, -1.8);
+    outerStructuralBay.position.set(0, 2.2, -2.5);
     archGridGroup.add(outerStructuralBay);
 
     // Modular overhead wireframe truss ribs spanning the exhibition hall
-    const ribGeo = new THREE.BoxGeometry(16, 0.32, 0.32);
+    const ribGeo = new THREE.BoxGeometry(20, 0.32, 0.32);
     const ribEdges = new THREE.EdgesGeometry(ribGeo);
     ribGeo.dispose();
-    for (let zBay = -5.4; zBay <= 2.0; zBay += 2.4) {
+    for (let zBay = -7.2; zBay <= 2.4; zBay += 2.4) {
       const rib = new THREE.LineSegments(ribEdges, trussLineMat);
-      rib.position.set(0, 4.04, zBay);
+      rib.position.set(0, 4.24, zBay);
       archGridGroup.add(rib);
     }
 
     // Grounded architectural steel structural columns along hall perimeter
-    const colGeo = new THREE.BoxGeometry(0.14, 4.2, 0.14);
+    const colGeo = new THREE.BoxGeometry(0.14, 4.4, 0.14);
     const colMat = new THREE.MeshStandardMaterial({
       color: '#1f1f24',
       metalness: 0.85,
       roughness: 0.3,
     });
-    [-8, 0, 8].forEach((cx) => {
-      [-5.6, 2.0].forEach((cz) => {
+    [-10, 0, 10].forEach((cx) => {
+      [-7.5, 2.5].forEach((cz) => {
         const col = new THREE.Mesh(colGeo, colMat);
-        col.position.set(cx, 2.1, cz);
+        col.position.set(cx, 2.2, cz);
         archGridGroup.add(col);
       });
     });
 
-    // Build real 3D Exhibition Kiosk Stations for every registered game (1..19)
+    // Build real 3D Exhibition Kiosk Stations for every registered game (1..35)
     const kioskMatBase = new THREE.MeshStandardMaterial({
       color: '#17171b',
       metalness: 0.75,
@@ -321,21 +321,24 @@ export function ExhibitionStage3D({ projects, activeCategory }: ExhibitionStage3
     const wireframeBoxEdges = new THREE.EdgesGeometry(wireframeBoxGeo);
     wireframeBoxGeo.dispose();
 
-    // Arrange booths in two clean curved architectural gallery rows
+    // Arrange booths in three clean curved architectural gallery rows so up to 35+ booths sit cleanly
     const total = projects.length;
-    const frontCount = Math.ceil(total / 2);
+    const rowSize = Math.max(1, Math.ceil(total / 3));
+    const rowRadii = [6.4, 9.2, 12.0];
 
     projects.forEach((project, idx) => {
-      const isFrontRow = idx < frontCount;
-      const rowIdx = isFrontRow ? idx : idx - frontCount;
-      const rowLen = isFrontRow ? frontCount : total - frontCount;
-      const span = Math.min(Math.PI * 0.72, Math.max(0.8, rowLen * 0.14));
+      const rowNumber = Math.min(2, Math.floor(idx / rowSize));
+      const rowStart = rowNumber * rowSize;
+      const rowEnd = rowNumber === 2 ? total : Math.min(total, rowStart + rowSize);
+      const rowIdx = idx - rowStart;
+      const rowLen = Math.max(1, rowEnd - rowStart);
+      const span = Math.min(Math.PI * 0.78, Math.max(0.8, rowLen * 0.145));
       const t = rowLen > 1 ? rowIdx / (rowLen - 1) - 0.5 : 0;
       const angle = t * span;
-      const radius = isFrontRow ? 6.6 : 9.4;
+      const radius = rowRadii[rowNumber];
 
       const x = Math.sin(angle) * radius;
-      const z = -Math.cos(angle) * radius + 4.8;
+      const z = -Math.cos(angle) * radius + 4.6;
 
       const booth = new THREE.Group();
       booth.position.set(x, 0, z);
@@ -568,10 +571,10 @@ export function ExhibitionStage3D({ projects, activeCategory }: ExhibitionStage3
       } else {
         _targetCamPos.set(
           pointerParallax.x * 0.9,
-          4.1 - pointerParallax.y * 0.35,
-          10.8
+          4.55 - pointerParallax.y * 0.35,
+          12.2
         );
-        _targetLook.set(pointerParallax.x * 0.3, 1.05, -0.8);
+        _targetLook.set(pointerParallax.x * 0.3, 1.1, -1.4);
       }
 
       camera.position.x = THREE.MathUtils.damp(camera.position.x, _targetCamPos.x, 4.5, delta);

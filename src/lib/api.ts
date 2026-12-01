@@ -1,5 +1,6 @@
 import type {
   AdminOverviewResponse,
+  BoothAccessMethod,
   ProjectDetailResponse,
   ProjectWithRatings,
 } from '../types/exhibition.ts';
@@ -71,7 +72,8 @@ export async function fetchProjectDetail(code: string): Promise<ProjectDetailRes
 
 export async function unlockProjectWithNfcTap(
   code: string,
-  tapToken: string
+  tapToken: string,
+  method: BoothAccessMethod = 'nfc'
 ): Promise<ProjectDetailResponse> {
   const token = getVisitorToken();
   const res = await fetch(`/api/projects/${encodeURIComponent(code)}/unlock`, {
@@ -83,11 +85,12 @@ export async function unlockProjectWithNfcTap(
     body: JSON.stringify({
       tapToken,
       visitorToken: token,
+      method,
     }),
   });
   const data = (await res.json()) as ProjectDetailResponse & { error?: string };
   if (!res.ok) {
-    throw new Error(data.error || 'Unable to verify NFC booth token.');
+    throw new Error(data.error || 'Unable to verify booth token.');
   }
   return data;
 }

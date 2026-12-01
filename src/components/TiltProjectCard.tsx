@@ -80,7 +80,13 @@ export function TiltProjectCard({ project }: TiltProjectCardProps) {
           </h3>
 
           <p className="mt-1.5 sm:mt-2 text-xs sm:text-sm text-neutral-400 leading-relaxed line-clamp-2">
-            {project.description}
+            {project.description.trim() ? (
+              project.description
+            ) : (
+              <span className="italic text-neutral-500">
+                No written description provided in the catalog submission.
+              </span>
+            )}
           </p>
         </div>
       </div>

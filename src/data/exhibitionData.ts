@@ -284,7 +284,7 @@ Masuki arena Colosseum tahun 80 Masehi sebagai Murmillo berjambul biru dan hadap
     title: 'BitBlade',
     description:
       'BitBlade adalah game aksi survivor 2D pixel art dengan sudut pandang top-down. Kendalikan seorang Soldier yang terjebak di tengah ladang rumput luas, lalu bertahanlah dari gelombang slime yang terus berdatangan tanpa henti.',
-    rawLink: '',
+    rawLink: 'https://drive.google.com/file/d/1TAXMT0FcGutX9D2s4hfG50f1SDseXZUy/view?usp=sharing',
     category: 'Stealth & Survival',
     inputMode: 'Keyboard & Mouse',
     accentColor: 'amber',
@@ -421,6 +421,326 @@ Setiap pemain memiliki 100 HP. Kalahkan lawan sebelum waktu 120 detik habis untu
     artifactKind: 'ring',
     coverImage: COVER_PUZZLE_MOTION,
     isFeatured: true,
+  },
+  {
+    excelRow: 20,
+    excelId: 20,
+    picName: 'DAMIAN STEVEN LIEM',
+    nimPic: '3002877780',
+    nimMember1: '3002809344',
+    nimMember2: '3002782134',
+    title: 'Zombie Outbreak 2',
+    description: 'game fps single player, tema zombie apocalypse, dengan kontrol aim menggunakan computer vision',
+    rawLink: 'https://zombie-outbreak2.vercel.app',
+    category: 'Voice & Motion Control',
+    inputMode: 'Webcam Computer Vision',
+    accentColor: 'amber',
+    artifactKind: 'radar',
+    coverImage: COVER_ACTION_STEALTH,
+    isFeatured: false,
+  },
+  {
+    excelRow: 21,
+    excelId: 21,
+    picName: 'KENDY SUANTO',
+    nimPic: '2902637940',
+    nimMember1: '2902687674',
+    nimMember2: '2902693885',
+    title: 'Prop Hunt Sibandang',
+    description: `Prop Hunt Sibandang is a prop hunt game set on Sibandang Island, Lake Toba. Hiders disguise themselves as cultural objects, while Hunters must find them before time runs out. Discover the culture and nature of the island as you play.
+How to Play
+• Hider: Transform into a prop, blend in, and survive until time runs out.
+• Hunter: Find and tag the hidden players. Be careful, wrong guesses cost you.
+Maps
+• Papande Village: Ulos weaving and sport tourism by the lake.
+• Sibandang Village: Rumah Bolon, the Tomb of Raja Guguk, and the 7 Meeting Chairs.
+• Sampuran Village: Geotourism with rocks, cliffs, and views of Lake Toba.
+Hide, seek, and explore the heritage of Sibandang Island!`,
+    rawLink: 'https://www.roblox.com/share?code=e2654716b21c0d49880456074b39127d&type=ExperienceDetails&stamp=1796053414506',
+    category: 'Stealth & Survival',
+    inputMode: 'Roblox (Keyboard & Mouse)',
+    accentColor: 'cyan',
+    artifactKind: 'prism',
+    coverImage: COVER_ACTION_STEALTH,
+    isFeatured: true,
+  },
+  {
+    excelRow: 22,
+    excelId: 22,
+    picName: 'LEANDRO LIMLIUS',
+    nimPic: '2902654833',
+    nimMember1: '2902672464',
+    nimMember2: '2902634043',
+    title: 'Gyris: Gyro Tetris',
+    description: 'Permainan tetris dengan Controller IoT yang terintegrasi dengan Gyro sensor.',
+    rawLink: 'IoT',
+    category: 'Voice & Motion Control',
+    inputMode: 'IoT Gyro Controller',
+    accentColor: 'amber',
+    artifactKind: 'cube',
+    coverImage: COVER_PUZZLE_MOTION,
+    isFeatured: false,
+  },
+  {
+    excelRow: 23,
+    excelId: 23,
+    picName: 'RICKY JUANTAN',
+    nimPic: 'Ricky Juantan',
+    nimMember1: 'Jayvin Spielberg',
+    nimMember2: 'Egbert Aurick Limandu',
+    title: 'ARCADE HUB',
+    description:
+      'ARCADE HUB adalah portal web multi-game bertema retro-neon yang menyatukan berbagai game orisinal dalam satu antarmuka terpadu yang siap dimainkan langsung di browser.',
+    rawLink: 'https://arcade-nu-snowy.vercel.app/',
+    category: 'Action & Arena',
+    inputMode: 'Keyboard & Mouse',
+    accentColor: 'cyan',
+    artifactKind: 'vortex',
+    coverImage: COVER_SIM_REFLEX,
+    isFeatured: false,
+  },
+  {
+    excelRow: 24,
+    excelId: 24,
+    picName: 'MERVIN NG',
+    nimPic: '3002816103',
+    nimMember1: null,
+    nimMember2: null,
+    title: 'slay od odivene',
+    description:
+      'Pendaki Menara Kristal adalah game roguelike deckbuilder berbasis web yang menantang pemain untuk menyusun strategi kartu terbaik demi mendaki menara magis, mengelola energi dan perisai, serta mengalahkan monster di setiap lantai.',
+    rawLink: 'https://slay-od-obsidian.vercel.app/',
+    category: 'Puzzle & Logic',
+    inputMode: 'Mouse / Touch',
+    accentColor: 'cyan',
+    artifactKind: 'cube',
+    coverImage: COVER_PUZZLE_MOTION,
+    isFeatured: false,
+  },
+  {
+    excelRow: 25,
+    excelId: 25,
+    picName: 'REVALDO JORGEN HUANG',
+    nimPic: '2902634680',
+    nimMember1: '2902639800',
+    nimMember2: '2902676374',
+    title: 'GhostHunter',
+    description: '',
+    rawLink: 'https://ghosthunter-ten.vercel.app/',
+    category: 'Stealth & Survival',
+    inputMode: 'Keyboard & Mouse',
+    accentColor: 'amber',
+    artifactKind: 'prism',
+    coverImage: COVER_ACTION_STEALTH,
+    isFeatured: false,
+  },
+  {
+    excelRow: 26,
+    excelId: 26,
+    picName: 'REVALDO JORGEN HUANG',
+    nimPic: '2902634680',
+    nimMember1: '2902639800',
+    nimMember2: '2902676374',
+    title: 'PixelGrind',
+    description: '',
+    rawLink: 'pixelgrind.itch.io/pixelgrinder',
+    category: 'Action & Arena',
+    inputMode: 'Keyboard & Mouse',
+    accentColor: 'cyan',
+    artifactKind: 'blade',
+    coverImage: COVER_ACTION_STEALTH,
+    isFeatured: false,
+  },
+  {
+    excelRow: 27,
+    excelId: 27,
+    picName: 'ENDO TANRIKI',
+    nimPic: '3002738221',
+    nimMember1: null,
+    nimMember2: null,
+    title: 'Kensei - Blades of Yomi',
+    description:
+      'Kensei: Blades of Yomi is a 2D Samurai action-duel game built around precision parrying, Counter Slashes, posture breaks, and elemental Ultimate Arts. Choose from 6 warriors, forge 20 elemental blades, equip armor and Omamori charms, and defeat 10 Yokai Bosses across Single Player, Local 2P, and Online Multiplayer on Desktop and Mobile.',
+    rawLink: 'https://sites.google.com/view/kensei-blades-of-yomi/',
+    category: 'Action & Arena',
+    inputMode: 'Keyboard / Touch',
+    accentColor: 'amber',
+    artifactKind: 'blade',
+    coverImage: COVER_ACTION_STEALTH,
+    isFeatured: false,
+  },
+  {
+    excelRow: 28,
+    excelId: 28,
+    picName: 'DERICSEN WILLIM',
+    nimPic: '29026726464',
+    nimMember1: '-',
+    nimMember2: '-',
+    title: 'Subway Surfer',
+    description: 'memainkan game subway server menggunakan webcam',
+    rawLink: '-',
+    category: 'Voice & Motion Control',
+    inputMode: 'Webcam Motion Sensor',
+    accentColor: 'cyan',
+    artifactKind: 'ring',
+    coverImage: COVER_PUZZLE_MOTION,
+    isFeatured: false,
+  },
+  {
+    excelRow: 29,
+    excelId: 29,
+    picName: 'TIMOTHY FEBYANT SINULINGGA',
+    nimPic: '2902689471',
+    nimMember1: '2902655653',
+    nimMember2: null,
+    title: 'Uno-stacko',
+    description:
+      'UNO Stacko adalah permainan menara balok digital 3D yang mengharuskan pemain mengambil dan menyusun balok tanpa merobohkan menara. Permainan ini menggabungkan aturan UNO Stacko, fisika realistis, serta teknologi computer vision untuk memungkinkan pemain mengendalikan avatar menggunakan gerakan tangan dan tubuh secara nyata. Pemain dapat bermain melawan AI atau bersama teman dalam pengalaman bermain yang interaktif. Tujuannya adalah menghadirkan permainan yang seru dengan memadukan permainan fisik dan teknologi digital.',
+    rawLink: 'Aplikasi dekstop',
+    category: 'Voice & Motion Control',
+    inputMode: 'Desktop + Computer Vision',
+    accentColor: 'amber',
+    artifactKind: 'cube',
+    coverImage: COVER_PUZZLE_MOTION,
+    isFeatured: false,
+  },
+  {
+    excelRow: 30,
+    excelId: 30,
+    picName: 'LEANDRO LIMLIUS',
+    nimPic: '2902654833',
+    nimMember1: '2902658453',
+    nimMember2: '2902709965',
+    title: 'CarbonClash',
+    description: 'Carbon emission guessing to fight game',
+    rawLink: 'carbonclash.vercel.app',
+    category: 'Puzzle & Logic',
+    inputMode: 'Mouse / Touch',
+    accentColor: 'cyan',
+    artifactKind: 'cube',
+    coverImage: COVER_PUZZLE_MOTION,
+    isFeatured: false,
+  },
+  {
+    excelRow: 31,
+    excelId: 31,
+    picName: 'JOSE KELVIN STEVEN ANDREAN RAMBE',
+    nimPic: '2902742413',
+    nimMember1: null,
+    nimMember2: null,
+    title: 'Buah!! - Gabung Buah Nusantara',
+    description:
+      'Buah!! adalah game puzzle kasual bergaya merge-physics bertema buah-buahan khas Nusantara. Pemain menjatuhkan dan menggabungkan dua buah yang sama hingga berevolusi melalui 11 tingkat buah tropis Indonesia mulai dari Kelengkeng, Rambutan, Salak, Manggis, hingga ikon kebanggaan Nusantara dan Sumatera seperti Markisa dan Durian. Dilengkapi visual 3D clay yang ekspresif, nuansa batik dan audio gamelan, sistem power-up strategis (Shake, Pick, Swap), dukungan 12 bahasa, serta dioptimalkan ringan untuk dimainkan langsung di browser maupun HP Android.',
+    rawLink: 'https://buah-nusantara.vercel.app/',
+    category: 'Puzzle & Logic',
+    inputMode: 'Mouse / Touch',
+    accentColor: 'amber',
+    artifactKind: 'cube',
+    coverImage: COVER_PUZZLE_MOTION,
+    isFeatured: true,
+  },
+  {
+    excelRow: 32,
+    excelId: 32,
+    picName: 'VINCENT HALIM',
+    nimPic: '3002851163',
+    nimMember1: '3002765853',
+    nimMember2: '3002833476',
+    title: 'Cacing Cacing Naga Naga: Gambit of the Cursed',
+    description: `Cacing Cacing Naga Naga: Gambit of the Cursed adalah game action RPG 3D berbasis browser (Three.js) yang bisa dimainkan solo atau co-op 2–4 pemain lewat kode room.
+
+Kamu mulai sebagai cacing kecil di arena rumput. Kamu mengumpulkan koin dan EXP sambil menghindari atau melawan musuh. Koin dipakai untuk gacha dengan peluang awal 1% mendapat bentuk naga, dan ada jaminan (pity) kalau belum dapat. Ada juga gacha dengan gem. Saat jadi naga, kamu bisa terbang, menyemburkan api, mengaum, dan memakai skill elemen seperti api, air, tanah, angin, petir, kegelapan, dan cahaya.
+
+Selain itu ada sistem lain:
+
+Progres karakter: kelas, blessing dewa (Zeus, Thor, Odin, dan lainnya), perlengkapan, pet, artefak, dan crafting.
+Tantangan: musuh yang makin berat, dua boss akhir (Godzilla dan Penyihir Douyin), mode Extreme, dan risiko game over kalau koinmu terlalu lama minus.
+Co-op: arena lebih luas dan event bersama, termasuk Gambit Die.`,
+    rawLink: 'https://unknown091.github.io/Games-BIfest/',
+    category: 'Action & Arena',
+    inputMode: 'Keyboard & Mouse',
+    accentColor: 'cyan',
+    artifactKind: 'blade',
+    coverImage: COVER_ACTION_STEALTH,
+    isFeatured: true,
+  },
+  {
+    excelRow: 33,
+    excelId: 33,
+    picName: 'RICHARD SUDIONO',
+    nimPic: '30027796631',
+    nimMember1: '3002811960',
+    nimMember2: '3002851131',
+    title: 'Your Past Life',
+    description: `YOUR PAST SELF
+Your Shadow Remembers.
+
+Terbangun di sebuah fasilitas eksperimen misterius, kamu menyadari bahwa ada sesuatu yang tidak beres: bayanganmu sendiri kini menjadi bagian dari permainan.
+
+Dalam YOUR PAST SELF, setiap gerakan yang kamu lakukan dapat direkam dan diulang oleh versi bayangan dirimu. Manfaatkan kemampuan tersebut untuk memecahkan puzzle, mengaktifkan mekanisme, dan melewati berbagai rintangan mematikan.
+
+Gunakan grappling hook, portal, manipulasi cahaya, dan kekuatan bayangan untuk menaklukkan sektor-sektor penuh tantangan. Namun, berhati-hatilah—semakin jauh kamu melangkah, semakin berbahaya eksperimen yang menantimu.
+
+Bisakah kamu melarikan diri dari fasilitas ini, atau justru terjebak dalam masa lalumu sendiri?`,
+    rawLink: 'https://yourpastlife.vercel.app',
+    category: 'Puzzle & Logic',
+    inputMode: 'Keyboard & Mouse',
+    accentColor: 'cyan',
+    artifactKind: 'prism',
+    coverImage: COVER_PUZZLE_MOTION,
+    isFeatured: false,
+  },
+  {
+    excelRow: 34,
+    excelId: 34,
+    picName: 'RICHARD SUDIONO',
+    nimPic: '3002779631',
+    nimMember1: '3002811960',
+    nimMember2: '3002851131',
+    title: 'Liga Kampunk',
+    description: `⚽ LIGA KAMPUNK – BANGUN KLUBMU, JADI LEGENDA!
+
+Siap membuktikan bahwa klub kampung juga bisa menjadi juara?
+
+Liga Kampunk adalah game sepak bola 3D yang mengajakmu membangun klub sendiri, mengatur strategi, mengembangkan pemain, dan bertanding melawan klub-klub lainnya dalam kompetisi liga.
+
+Rasakan serunya pertandingan 11 vs 11, susun formasi terbaik, cetak gol spektakuler, dan bawa klubmu menuju kemenangan!
+
+Namun, ada satu misi besar: selamatkan lapangan kampung dari ancaman penggusuran!
+
+Bangun klubmu. Menangkan liga. Selamatkan kampungmu!`,
+    rawLink: 'https://ligakampunk.vercel.app',
+    category: 'Simulation & Multitasking',
+    inputMode: 'Mouse / Touch',
+    accentColor: 'amber',
+    artifactKind: 'radar',
+    coverImage: COVER_SIM_REFLEX,
+    isFeatured: false,
+  },
+  {
+    excelRow: 35,
+    excelId: 35,
+    picName: 'RICHARD SUDIONO',
+    nimPic: '3002779631',
+    nimMember1: '3002811960',
+    nimMember2: '3002851131',
+    title: 'Street Hoops 2027',
+    description: `Welcome to Street Hoops 2027, the ultimate street basketball experience!
+
+Mulai perjalananmu dari lapangan sekolah, buktikan kemampuanmu di tingkat kampus, hingga menaklukkan kompetisi profesional. Rasakan serunya pertandingan basket dengan aksi spektakuler, tembakan akurat, dribble lincah, hingga dunk yang memukau!
+
+Pilih cara bermainmu: bangun karier sebagai pemain basket, tantang berbagai tim dalam League Mode, atau langsung terjun ke pertandingan melalui Quick Match.
+
+Setiap pertandingan adalah kesempatan untuk membuktikan siapa yang terbaik. Kumpulkan kemenangan, tingkatkan kemampuan, dan ukir namamu sebagai legenda street basketball!
+
+The streets are yours. Own the court. Become a legend. 🏀`,
+    rawLink: 'https://streethoops2027.vercel.app',
+    category: 'Action & Arena',
+    inputMode: 'Keyboard & Mouse',
+    accentColor: 'amber',
+    artifactKind: 'ring',
+    coverImage: COVER_ACTION_STEALTH,
+    isFeatured: false,
   },
 ];
 

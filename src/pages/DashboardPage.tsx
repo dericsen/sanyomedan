@@ -98,7 +98,7 @@ export function DashboardPage() {
                 className="max-w-xl pointer-events-auto"
               >
                 <p className="text-xs font-mono-tabular uppercase tracking-widest text-[#FF3B1D]">
-                  Interactive 3D Exhibition Floor · {projects.length || 19} Booths
+                  Interactive 3D Exhibition Floor · {projects.length || 35} Booths
                 </p>
 
                 <h1 className="mt-3 font-display text-4xl sm:text-5xl lg:text-[3.5rem] font-bold leading-[1.06] text-[#F4F4F0] text-balance">

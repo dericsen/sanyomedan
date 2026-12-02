@@ -193,6 +193,17 @@ async function ensureReady(): Promise<PoolInstance> {
           [generateNfcTapToken(), row.project_code]
         );
       }
+
+      const resetClaim = await pgPool.query<{ key: string }>(
+        `INSERT INTO admin_config (key, value)
+         VALUES ('migration_reset_ratings_2026_12_02_batch2', $1)
+         ON CONFLICT (key) DO NOTHING
+         RETURNING key`,
+        [new Date().toISOString()]
+      );
+      if (resetClaim.rows[0]) {
+        await pgPool.query('DELETE FROM reviews');
+      }
     })().catch((err) => {
       initPromise = null;
       throw err;
@@ -694,5 +705,11 @@ export const postgresBackend: ExhibitionDbBackend = {
     const pgPool = await ensureReady();
     const res = await pgPool.query('DELETE FROM reviews WHERE id = $1', [reviewId]);
     return (res.rowCount ?? 0) > 0;
+  },
+
+  async resetAllReviews() {
+    const pgPool = await ensureReady();
+    const res = await pgPool.query('DELETE FROM reviews');
+    return res.rowCount ?? 0;
   },
 };

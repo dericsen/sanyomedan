@@ -23,6 +23,7 @@ import {
   fetchAdminStatus,
   loginAdmin,
   moderateAdminReview,
+  resetAllAdminReviews,
   rotateAdminProjectTapToken,
   setupAdminPassword,
   updateAdminProject,
@@ -66,6 +67,8 @@ export function AdminPage() {
   const [selectedQrCodes, setSelectedQrCodes] = useState<string[]>([]);
   const [qrSearch, setQrSearch] = useState<string>('');
   const [savingSetting, setSavingSetting] = useState<boolean>(false);
+  const [confirmResetReviews, setConfirmResetReviews] = useState<boolean>(false);
+  const [resettingReviews, setResettingReviews] = useState<boolean>(false);
   const [printItems, setPrintItems] = useState<
     { project: AdminProjectItem; qrUrl: string; qrDataUrl: string }[]
   >([]);
@@ -312,6 +315,21 @@ export function AdminPage() {
       setActionError(err instanceof Error ? err.message : 'Failed to update rating limit setting.');
     } finally {
       setSavingSetting(false);
+    }
+  };
+
+  const handleResetAllReviews = async () => {
+    if (!token) return;
+    setActionError(null);
+    setResettingReviews(true);
+    try {
+      const updated = await resetAllAdminReviews(token);
+      setOverview(updated);
+      setConfirmResetReviews(false);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to reset all ratings.');
+    } finally {
+      setResettingReviews(false);
     }
   };
 
@@ -1148,6 +1166,51 @@ export function AdminPage() {
             })()
           ) : (
             <div className="space-y-4">
+              <div className="expo-panel rounded-sm p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-neutral-200">
+                    Visitor Ratings &amp; Feedback Log ({overview.reviews.length})
+                  </p>
+                  <p className="text-xs text-neutral-400">
+                    Moderate individual feedback or reset all exhibition ratings cleanly before a new session.
+                  </p>
+                </div>
+                {overview.reviews.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {confirmResetReviews ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={resettingReviews}
+                          onClick={() => void handleResetAllReviews()}
+                          className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm bg-rose-600 text-white text-xs font-semibold hover:bg-rose-500 disabled:opacity-50 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          {resettingReviews ? 'Resetting...' : 'Confirm Reset All Ratings'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={resettingReviews}
+                          onClick={() => setConfirmResetReviews(false)}
+                          className="min-h-[38px] px-3 py-1.5 rounded-sm border border-white/15 bg-[#0E0E11] text-xs font-semibold text-neutral-300 hover:text-white cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmResetReviews(true)}
+                        className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm border border-rose-500/40 bg-rose-500/10 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Reset All Ratings
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
               {overview.reviews.length === 0 ? (
                 <div className="expo-panel rounded-sm p-8 text-center text-sm text-neutral-400">
                   No visitor ratings or feedback have been submitted yet.

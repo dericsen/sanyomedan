@@ -103,3 +103,7 @@ export async function moderateReviewVisibility(reviewId: number, isHidden: boole
 export async function deleteReviewById(reviewId: number) {
   return (await getBackend()).deleteReviewById(reviewId);
 }
+
+export async function resetAllReviews() {
+  return (await getBackend()).resetAllReviews();
+}

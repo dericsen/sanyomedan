@@ -11,6 +11,7 @@ import {
   issueAdminToken,
   listPublicProjects,
   moderateReviewVisibility,
+  resetAllReviews,
   rotateProjectTapToken,
   setAdminRatingLimitMode,
   unlockProjectViaTap,
@@ -402,6 +403,15 @@ export function createApiApp(): express.Express {
         return;
       }
 
+      res.json(await getAdminOverview());
+    })
+  );
+
+  app.post(
+    '/api/admin/reviews/reset',
+    requireAdminAuth,
+    asyncHandler(async (_req: Request, res: Response) => {
+      await resetAllReviews();
       res.json(await getAdminOverview());
     })
   );

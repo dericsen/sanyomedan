@@ -293,7 +293,7 @@ export function ExhibitionStage3D({ projects, activeCategory }: ExhibitionStage3
       });
     });
 
-    // Build real 3D Exhibition Kiosk Stations for every registered game (1..35)
+    // Build real 3D Exhibition Kiosk Stations for every registered game (1..43)
     const kioskMatBase = new THREE.MeshStandardMaterial({
       color: '#17171b',
       metalness: 0.75,
@@ -321,7 +321,7 @@ export function ExhibitionStage3D({ projects, activeCategory }: ExhibitionStage3
     const wireframeBoxEdges = new THREE.EdgesGeometry(wireframeBoxGeo);
     wireframeBoxGeo.dispose();
 
-    // Arrange booths in three clean curved architectural gallery rows so up to 35+ booths sit cleanly
+    // Arrange booths in three clean curved architectural gallery rows so up to 43+ booths sit cleanly
     const total = projects.length;
     const rowSize = Math.max(1, Math.ceil(total / 3));
     const rowRadii = [6.4, 9.2, 12.0];

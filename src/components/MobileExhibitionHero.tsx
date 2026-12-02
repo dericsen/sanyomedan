@@ -32,7 +32,7 @@ export function MobileExhibitionHero({
     <div className="relative bg-[#0B0B0D] expo-grid-bg">
       <div className="mx-auto max-w-[1440px] px-4 pt-6 pb-8">
         <p className="text-[11px] font-mono-tabular uppercase tracking-widest text-[#FF3B1D]">
-          Mobile Exhibition Guide · {projects.length || 35} Booths
+          Mobile Exhibition Guide · {projects.length || 43} Booths
         </p>
 
         <h1 className="mt-2 font-display text-3xl font-bold leading-[1.08] text-[#F4F4F0] text-balance">

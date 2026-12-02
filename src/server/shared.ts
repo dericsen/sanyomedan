@@ -86,6 +86,7 @@ export interface ExhibitionDbBackend {
   ): Promise<boolean>;
   moderateReviewVisibility(reviewId: number, isHidden: boolean): Promise<boolean>;
   deleteReviewById(reviewId: number): Promise<boolean>;
+  resetAllReviews(): Promise<number>;
 }
 
 export class DatabaseConfigError extends Error {

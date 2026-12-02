@@ -403,8 +403,8 @@ export function GameVisualPlate({ project, className = '' }: GameVisualPlateProp
       );
     }
 
-    // 26: PixelGrind (Pixel Sword & Slime Waves)
-    if (id === 26) {
+    // 26, 36, 38: PixelGrind / PixelGrinder (Pixel Sword & Slime Waves)
+    if (id === 26 || id === 36 || id === 38) {
       return (
         <g>
           <line x1="126" y1="96" x2="174" y2="48" stroke={bright} strokeWidth="3" />
@@ -421,8 +421,8 @@ export function GameVisualPlate({ project, className = '' }: GameVisualPlateProp
       );
     }
 
-    // 27: Kensei - Blades of Yomi (Samurai Parry Duel)
-    if (id === 27) {
+    // 27 & 41: Kensei - Blades of Yomi / Kensei Blades (Samurai Parry Duel)
+    if (id === 27 || id === 41) {
       return (
         <g>
           <line x1="78" y1="106" x2="198" y2="34" stroke={bright} strokeWidth="2.2" />
@@ -537,13 +537,102 @@ export function GameVisualPlate({ project, className = '' }: GameVisualPlateProp
     }
 
     // 35: Street Hoops 2027 (Street Basketball Court & Hoop)
+    if (id === 35) {
+      return (
+        <g>
+          <rect x="52" y="22" width="196" height="100" fill="none" stroke={muted} strokeWidth="1.2" />
+          <path d="M92 22 A58 58 0 0 0 208 22" fill="none" stroke={bright} strokeWidth="1.3" />
+          <circle cx="150" cy="54" r="14" fill="rgba(255,59,29,0.18)" stroke={accent} strokeWidth="1.8" />
+          <line x1="126" y1="32" x2="174" y2="32" stroke={bright} strokeWidth="2.5" />
+          <text x="150" y="106" textAnchor="middle" fill={muted} fontSize="9" fontFamily="JetBrains Mono">STREET HOOPS · 2027</text>
+        </g>
+      );
+    }
+
+    // 37: Lintas Sumatra Racer (3D Highway Perspective & Nitro Arcade Car)
+    if (id === 37) {
+      return (
+        <g>
+          <line x1="114" y1="24" x2="40" y2="124" stroke={bright} strokeWidth="1.4" />
+          <line x1="186" y1="24" x2="260" y2="124" stroke={bright} strokeWidth="1.4" />
+          <line x1="150" y1="28" x2="150" y2="120" stroke={muted} strokeWidth="1.2" strokeDasharray="6 5" />
+          <rect x="132" y="74" width="36" height="22" rx="3" fill="#18181D" stroke={accent} strokeWidth="1.6" />
+          <line x1="140" y1="98" x2="136" y2="116" stroke={accent} strokeWidth="1.8" />
+          <line x1="160" y1="98" x2="164" y2="116" stroke={accent} strokeWidth="1.8" />
+          <circle cx="204" cy="48" r="6" fill="none" stroke={accent} strokeWidth="1.4" />
+          <text x="68" y="34" fill={accent} fontSize="9" fontFamily="JetBrains Mono">NITRO · SUMATRA</text>
+        </g>
+      );
+    }
+
+    // 39: Carbon Guess (Dual CO2 Comparison Meters)
+    if (id === 39) {
+      return (
+        <g>
+          <rect x="52" y="24" width="84" height="96" fill="none" stroke={muted} strokeWidth="1.1" />
+          <rect x="164" y="24" width="84" height="96" fill="none" stroke={accent} strokeWidth="1.3" />
+          <rect x="74" y="72" width="40" height="38" fill={subtle} stroke={bright} strokeWidth="1.2" />
+          <rect x="186" y="42" width="40" height="68" fill="rgba(255,59,29,0.2)" stroke={accent} strokeWidth="1.4" />
+          <text x="94" y="60" textAnchor="middle" fill={muted} fontSize="11" fontFamily="JetBrains Mono">A</text>
+          <text x="206" y="36" textAnchor="middle" fill={accent} fontSize="11" fontFamily="JetBrains Mono">B &gt; CO₂</text>
+        </g>
+      );
+    }
+
+    // 40: Sawitnation (Plantation Convoy Route & Survival Truck)
+    if (id === 40) {
+      return (
+        <g>
+          <path d="M40 108 Q106 88 158 96 T262 84" fill="none" stroke={muted} strokeWidth="1.4" />
+          <rect x="86" y="66" width="54" height="24" rx="2" fill="#18181D" stroke={bright} strokeWidth="1.5" />
+          <rect x="140" y="72" width="18" height="18" rx="2" fill="#18181D" stroke={accent} strokeWidth="1.5" />
+          <circle cx="102" cy="92" r="6" fill="#0E0E11" stroke={bright} strokeWidth="1.5" />
+          <circle cx="144" cy="92" r="6" fill="#0E0E11" stroke={accent} strokeWidth="1.5" />
+          <path d="M214 84 L214 44 M214 44 L196 52 M214 44 L232 52 M214 44 L202 32 M214 44 L226 32" stroke={accent} strokeWidth="1.3" />
+          <text x="54" y="34" fill={muted} fontSize="9" fontFamily="JetBrains Mono">CONVOY · FUEL &amp; BOSS</text>
+        </g>
+      );
+    }
+
+    // 42: Ludo Chaos (4-Quadrant Board, Boost Dice & Rocket)
+    if (id === 42) {
+      return (
+        <g>
+          <rect x="98" y="20" width="104" height="104" fill="none" stroke={muted} strokeWidth="1.2" />
+          <rect x="104" y="26" width="32" height="32" fill="rgba(255,59,29,0.16)" stroke={accent} strokeWidth="1.2" />
+          <rect x="164" y="26" width="32" height="32" fill={subtle} stroke={bright} strokeWidth="1.2" />
+          <rect x="104" y="86" width="32" height="32" fill={subtle} stroke={bright} strokeWidth="1.2" />
+          <rect x="164" y="86" width="32" height="32" fill="rgba(255,59,29,0.16)" stroke={accent} strokeWidth="1.2" />
+          <polygon points="150,58 164,72 150,86 136,72" fill="#16161B" stroke={accent} strokeWidth="1.4" />
+          <line x1="56" y1="92" x2="94" y2="54" stroke={accent} strokeWidth="1.8" strokeDasharray="3 2" />
+          <text x="216" y="42" fill={accent} fontSize="9" fontFamily="JetBrains Mono">2× DICE</text>
+        </g>
+      );
+    }
+
+    // 43: Pc Dungeon (Dungeon Grinder + PC Rig Assembly)
+    if (id === 43) {
+      return (
+        <g>
+          <rect x="50" y="24" width="84" height="96" fill="none" stroke={muted} strokeWidth="1.1" />
+          <polygon points="92,42 114,68 92,94 70,68" fill="rgba(255,59,29,0.14)" stroke={accent} strokeWidth="1.3" />
+          <path d="M134 72 L172 72" stroke={accent} strokeWidth="1.4" strokeDasharray="3 3" />
+          <rect x="176" y="28" width="70" height="88" rx="2" fill="#16161B" stroke={bright} strokeWidth="1.4" />
+          <rect x="188" y="40" width="46" height="22" fill={subtle} stroke={accent} strokeWidth="1" />
+          <circle cx="211" cy="86" r="14" fill="none" stroke={bright} strokeWidth="1.3" />
+          <circle cx="211" cy="86" r="4" fill={accent} />
+        </g>
+      );
+    }
+
+    // Fallback architectural schematic
     return (
       <g>
-        <rect x="52" y="22" width="196" height="100" fill="none" stroke={muted} strokeWidth="1.2" />
-        <path d="M92 22 A58 58 0 0 0 208 22" fill="none" stroke={bright} strokeWidth="1.3" />
-        <circle cx="150" cy="54" r="14" fill="rgba(255,59,29,0.18)" stroke={accent} strokeWidth="1.8" />
-        <line x1="126" y1="32" x2="174" y2="32" stroke={bright} strokeWidth="2.5" />
-        <text x="150" y="106" textAnchor="middle" fill={muted} fontSize="9" fontFamily="JetBrains Mono">STREET HOOPS · 2027</text>
+        <rect x="64" y="28" width="172" height="88" fill="none" stroke={muted} strokeWidth="1.2" />
+        <circle cx="150" cy="72" r="24" fill="none" stroke={accent} strokeWidth="1.4" />
+        <text x="150" y="75" textAnchor="middle" fill={bright} fontSize="10" fontFamily="JetBrains Mono">
+          {project.projectCode}
+        </text>
       </g>
     );
   };

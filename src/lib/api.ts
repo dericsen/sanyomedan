@@ -253,3 +253,13 @@ export async function deleteAdminReview(
   if (!res.ok) throw new Error('Failed to delete review.');
   return (await res.json()) as AdminOverviewResponse;
 }
+
+export async function resetAllAdminReviews(token: string): Promise<AdminOverviewResponse> {
+  const res = await fetch('/api/admin/reviews/reset', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (res.status === 401) throw new Error('ADMIN_UNAUTHORIZED');
+  if (!res.ok) throw new Error('Failed to reset all ratings.');
+  return (await res.json()) as AdminOverviewResponse;
+}

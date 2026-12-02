@@ -187,6 +187,13 @@ for (const row of missingTokenRows) {
   backfillTokenStmt.run(generateNfcTapToken(), row.project_code);
 }
 
+const resetClaim = db
+  .prepare('INSERT OR IGNORE INTO admin_config (key, value) VALUES (?, ?)')
+  .run('migration_reset_ratings_2026_12_02_batch2', new Date().toISOString());
+if (resetClaim.changes > 0) {
+  db.exec('DELETE FROM reviews');
+}
+
 function resolveProjectCode(inputCode: string): string | null {
   const cleaned = inputCode.trim().toUpperCase();
   if (!cleaned) return null;
@@ -677,5 +684,10 @@ export const sqliteBackend: ExhibitionDbBackend = {
   async deleteReviewById(reviewId: number) {
     const res = db.prepare('DELETE FROM reviews WHERE id = ?').run(reviewId);
     return res.changes > 0;
+  },
+
+  async resetAllReviews() {
+    const res = db.prepare('DELETE FROM reviews').run();
+    return Number(res.changes ?? 0);
   },
 };

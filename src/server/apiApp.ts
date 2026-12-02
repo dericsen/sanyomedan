@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import {
   DatabaseConfigError,
@@ -11,11 +12,78 @@ import {
   listPublicProjects,
   moderateReviewVisibility,
   rotateProjectTapToken,
+  setAdminRatingLimitMode,
   unlockProjectViaTap,
   updateProjectAdminFlags,
   verifyAdminPassword,
   verifyAdminToken,
 } from './db.ts';
+
+const DEVICE_COOKIE_NAME = 'sanyo_device_id';
+
+function parseCookieValue(req: Request, name: string): string | null {
+  const cookieHeader = req.header('cookie');
+  if (!cookieHeader) return null;
+  const parts = cookieHeader.split(';');
+  for (const part of parts) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx === -1) continue;
+    const k = part.slice(0, eqIdx).trim();
+    if (k === name) {
+      const rawVal = part.slice(eqIdx + 1).trim();
+      try {
+        return decodeURIComponent(rawVal);
+      } catch {
+        return rawVal;
+      }
+    }
+  }
+  return null;
+}
+
+function isValidDeviceToken(value: string | null | undefined): value is string {
+  if (!value) return false;
+  const trimmed = value.trim();
+  return trimmed.length >= 8 && trimmed.length <= 128 && /^[a-zA-Z0-9_-]+$/.test(trimmed);
+}
+
+function resolveVisitorTokens(
+  req: Request,
+  res: Response,
+  bodyToken?: unknown,
+  issueIfMissing = false
+): string[] {
+  const cookieToken = parseCookieValue(req, DEVICE_COOKIE_NAME);
+  const headerToken = req.header('x-visitor-token');
+  const payloadToken = typeof bodyToken === 'string' ? bodyToken : undefined;
+
+  const validCookie = isValidDeviceToken(cookieToken) ? cookieToken.trim() : null;
+  const validHeader = isValidDeviceToken(headerToken) ? headerToken.trim() : null;
+  const validPayload = isValidDeviceToken(payloadToken) ? payloadToken.trim() : null;
+
+  let activeCookie = validCookie;
+  if (!activeCookie && (validHeader || validPayload || issueIfMissing)) {
+    activeCookie = validHeader || validPayload || crypto.randomBytes(16).toString('hex');
+    const isHttps = req.secure || req.header('x-forwarded-proto') === 'https';
+    const cookieParts = [
+      `${DEVICE_COOKIE_NAME}=${encodeURIComponent(activeCookie)}`,
+      'Path=/',
+      'HttpOnly',
+      'SameSite=Lax',
+      'Max-Age=31536000',
+    ];
+    if (isHttps) {
+      cookieParts.push('Secure');
+    }
+    res.setHeader('Set-Cookie', cookieParts.join('; '));
+  }
+
+  const tokens = new Set<string>();
+  if (activeCookie) tokens.add(activeCookie);
+  if (validHeader) tokens.add(validHeader);
+  if (validPayload) tokens.add(validPayload);
+  return Array.from(tokens);
+}
 
 function asyncHandler(
   fn: (req: Request, res: Response, next: NextFunction) => Promise<void>
@@ -89,8 +157,8 @@ export function createApiApp(): express.Express {
     '/api/projects/:code',
     asyncHandler(async (req: Request, res: Response) => {
       const code = String(req.params.code ?? '');
-      const visitorToken = req.header('x-visitor-token')?.trim() || null;
-      const detail = await getPublicProjectDetail(code, visitorToken);
+      const visitorTokens = resolveVisitorTokens(req, res, undefined, false);
+      const detail = await getPublicProjectDetail(code, visitorTokens);
       if (!detail) {
         res.status(404).json({ error: 'Project not found.' });
         return;
@@ -104,11 +172,8 @@ export function createApiApp(): express.Express {
     asyncHandler(async (req: Request, res: Response) => {
       const code = String(req.params.code ?? '');
       const body = req.body as { tapToken?: unknown; visitorToken?: unknown; method?: unknown };
-      const visitorToken = (
-        req.header('x-visitor-token') ??
-        (typeof body.visitorToken === 'string' ? body.visitorToken : '')
-      ).trim();
-      if (!visitorToken || visitorToken.length < 8 || visitorToken.length > 128) {
+      const visitorTokens = resolveVisitorTokens(req, res, body.visitorToken, true);
+      if (visitorTokens.length === 0) {
         res.status(400).json({ error: 'Invalid visitor session identifier.' });
         return;
       }
@@ -124,7 +189,7 @@ export function createApiApp(): express.Express {
       const result = await unlockProjectViaTap({
         codeOrId: code,
         tapToken,
-        visitorToken,
+        visitorTokens,
         method,
       });
 
@@ -148,11 +213,8 @@ export function createApiApp(): express.Express {
         visitorToken?: unknown;
       };
 
-      const visitorToken = (
-        req.header('x-visitor-token') ??
-        (typeof body.visitorToken === 'string' ? body.visitorToken : '')
-      ).trim();
-      if (!visitorToken || visitorToken.length < 8 || visitorToken.length > 128) {
+      const visitorTokens = resolveVisitorTokens(req, res, body.visitorToken, true);
+      if (visitorTokens.length === 0) {
         res.status(400).json({ error: 'Invalid visitor session identifier.' });
         return;
       }
@@ -181,7 +243,7 @@ export function createApiApp(): express.Express {
         visitorName,
         rating,
         comment,
-        visitorToken,
+        visitorTokens,
       });
 
       if (!result.ok) {
@@ -246,6 +308,20 @@ export function createApiApp(): express.Express {
     '/api/admin/overview',
     requireAdminAuth,
     asyncHandler(async (_req: Request, res: Response) => {
+      res.json(await getAdminOverview());
+    })
+  );
+
+  app.patch(
+    '/api/admin/settings',
+    requireAdminAuth,
+    asyncHandler(async (req: Request, res: Response) => {
+      const body = req.body as { ratingLimitMode?: unknown };
+      if (body.ratingLimitMode !== 'global' && body.ratingLimitMode !== 'per_booth') {
+        res.status(400).json({ error: 'Invalid ratingLimitMode value.' });
+        return;
+      }
+      await setAdminRatingLimitMode(body.ratingLimitMode);
       res.json(await getAdminOverview());
     })
   );

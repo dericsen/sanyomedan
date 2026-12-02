@@ -59,10 +59,14 @@ export interface ProjectWithRatings extends GameProject {
   distribution: RatingDistribution;
 }
 
+export type RatingLimitMode = 'global' | 'per_booth';
+
 export interface ProjectDetailResponse {
   project: ProjectWithRatings;
   reviews: ReviewItem[];
   hasReviewed: boolean;
+  ratedOtherProjectCode?: string | null;
+  ratingLimitMode?: RatingLimitMode;
   canRate: boolean;
   tapUnlockExpiresAt: string | null;
 }
@@ -78,6 +82,7 @@ export interface AdminProjectItem extends ProjectWithRatings {
 export interface AdminOverviewResponse {
   projects: AdminProjectItem[];
   reviews: (ReviewItem & { projectTitle: string })[];
+  ratingLimitMode: RatingLimitMode;
   stats: {
     totalProjects: number;
     visibleProjects: number;

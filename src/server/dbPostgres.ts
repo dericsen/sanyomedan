@@ -9,6 +9,7 @@ import type {
   AdminProjectItem,
   ProjectDetailResponse,
   ProjectWithRatings,
+  RatingLimitMode,
 } from '../types/exhibition.ts';
 import {
   type ExhibitionDbBackend,
@@ -16,6 +17,7 @@ import {
   type ReviewRowDb,
   NFC_UNLOCK_DURATION_MS,
   generateNfcTapToken,
+  hashGlobalDeviceFingerprint,
   hashScryptPassword,
   hashVisitorFingerprint,
   mapProjectRow,
@@ -103,8 +105,14 @@ async function ensureReady(): Promise<PoolInstance> {
           created_at TEXT NOT NULL
         );
 
+        ALTER TABLE reviews
+          ADD COLUMN IF NOT EXISTS device_fingerprint_hash TEXT NOT NULL DEFAULT '';
+
         CREATE UNIQUE INDEX IF NOT EXISTS idx_reviews_unique_visitor
           ON reviews(project_code, fingerprint_hash);
+
+        CREATE INDEX IF NOT EXISTS idx_reviews_device_fp
+          ON reviews(device_fingerprint_hash);
 
         CREATE TABLE IF NOT EXISTS nfc_unlocks (
           project_code TEXT NOT NULL REFERENCES projects(project_code) ON DELETE CASCADE,
@@ -232,22 +240,45 @@ async function getAllActiveReviewsGrouped(pgPool: PoolInstance): Promise<Map<str
   return map;
 }
 
+function normalizeVisitorTokens(tokens: string[]): string[] {
+  const seen = new Set<string>();
+  for (const raw of tokens) {
+    const trimmed = typeof raw === 'string' ? raw.trim() : '';
+    if (trimmed.length >= 8 && trimmed.length <= 128) {
+      seen.add(trimmed);
+    }
+  }
+  return Array.from(seen);
+}
+
+async function getRatingLimitMode(pgPool: PoolInstance): Promise<RatingLimitMode> {
+  const res = await pgPool.query<{ value: string }>(
+    "SELECT value FROM admin_config WHERE key = 'rating_limit_mode'"
+  );
+  return res.rows[0]?.value === 'per_booth' ? 'per_booth' : 'global';
+}
+
 async function getActiveTapUnlock(
   pgPool: PoolInstance,
   projectCode: string,
-  fingerprintHash: string
+  fingerprintHashes: string[]
 ): Promise<{ expires_at: string } | null> {
+  if (fingerprintHashes.length === 0) return null;
   const res = await pgPool.query<{ expires_at: string }>(
-    'SELECT expires_at FROM nfc_unlocks WHERE project_code = $1 AND fingerprint_hash = $2',
-    [projectCode, fingerprintHash]
+    'SELECT expires_at FROM nfc_unlocks WHERE project_code = $1 AND fingerprint_hash = ANY($2)',
+    [projectCode, fingerprintHashes]
   );
-  const row = res.rows[0];
-  if (!row) return null;
-  const expiresMs = Date.parse(row.expires_at);
-  if (!Number.isFinite(expiresMs) || expiresMs <= Date.now()) {
-    return null;
+  const now = Date.now();
+  let bestRow: { expires_at: string } | null = null;
+  let bestMs = 0;
+  for (const row of res.rows) {
+    const expiresMs = Date.parse(row.expires_at);
+    if (Number.isFinite(expiresMs) && expiresMs > now && expiresMs > bestMs) {
+      bestMs = expiresMs;
+      bestRow = row;
+    }
   }
-  return row;
+  return bestRow;
 }
 
 export const postgresBackend: ExhibitionDbBackend = {
@@ -264,7 +295,7 @@ export const postgresBackend: ExhibitionDbBackend = {
 
   async getPublicProjectDetail(
     codeOrId: string,
-    visitorToken: string | null
+    visitorTokens: string[]
   ): Promise<ProjectDetailResponse | null> {
     const pgPool = await ensureReady();
     const resolved = await resolveProjectCode(pgPool, codeOrId);
@@ -285,25 +316,38 @@ export const postgresBackend: ExhibitionDbBackend = {
       [resolved]
     );
 
+    const cleanTokens = normalizeVisitorTokens(visitorTokens);
+    const ratingLimitMode = await getRatingLimitMode(pgPool);
     let hasReviewed = false;
+    let ratedOtherProjectCode: string | null = null;
     let canRate = false;
     let tapUnlockExpiresAt: string | null = null;
 
-    if (visitorToken) {
-      const fp = hashVisitorFingerprint(resolved, visitorToken);
+    if (cleanTokens.length > 0) {
+      const perProjectFps = cleanTokens.map((t) => hashVisitorFingerprint(resolved, t));
+      const globalFps = cleanTokens.map((t) => hashGlobalDeviceFingerprint(t));
+
       const existing = await pgPool.query<{ id: number }>(
-        'SELECT id FROM reviews WHERE project_code = $1 AND fingerprint_hash = $2',
-        [resolved, fp]
+        'SELECT id FROM reviews WHERE project_code = $1 AND fingerprint_hash = ANY($2) LIMIT 1',
+        [resolved, perProjectFps]
       );
       hasReviewed = Boolean(existing.rows[0]);
 
-      const activeUnlock = await getActiveTapUnlock(pgPool, resolved, fp);
-      if (activeUnlock) {
-        canRate = true;
-        tapUnlockExpiresAt = activeUnlock.expires_at;
-      } else if (hasReviewed) {
-        canRate = true;
+      if (!hasReviewed && ratingLimitMode === 'global') {
+        const otherRes = await pgPool.query<{ project_code: string }>(
+          "SELECT project_code FROM reviews WHERE device_fingerprint_hash <> '' AND device_fingerprint_hash = ANY($1) LIMIT 1",
+          [globalFps]
+        );
+        if (otherRes.rows[0]) {
+          ratedOtherProjectCode = otherRes.rows[0].project_code;
+        }
       }
+
+      const activeUnlock = await getActiveTapUnlock(pgPool, resolved, perProjectFps);
+      if (activeUnlock) {
+        tapUnlockExpiresAt = activeUnlock.expires_at;
+      }
+      canRate = Boolean(activeUnlock) && !hasReviewed && !ratedOtherProjectCode;
     }
 
     return {
@@ -318,6 +362,8 @@ export const postgresBackend: ExhibitionDbBackend = {
         createdAt: r.created_at,
       })),
       hasReviewed,
+      ratedOtherProjectCode,
+      ratingLimitMode,
       canRate,
       tapUnlockExpiresAt,
     };
@@ -325,6 +371,11 @@ export const postgresBackend: ExhibitionDbBackend = {
 
   async unlockProjectViaTap(params) {
     const pgPool = await ensureReady();
+    const cleanTokens = normalizeVisitorTokens(params.visitorTokens);
+    if (cleanTokens.length === 0) {
+      return { ok: false, status: 400, error: 'Invalid visitor session identifier.' };
+    }
+
     const resolved = await resolveProjectCode(pgPool, params.codeOrId);
     if (!resolved) {
       return { ok: false, status: 404, error: 'Project not found.' };
@@ -349,28 +400,30 @@ export const postgresBackend: ExhibitionDbBackend = {
     }
 
     const accessMethod = params.method === 'qr' ? 'qr' : 'nfc';
-    const fp = hashVisitorFingerprint(resolved, params.visitorToken);
+    const perProjectFps = cleanTokens.map((t) => hashVisitorFingerprint(resolved, t));
     const now = Date.now();
     const unlockedAt = new Date(now).toISOString();
     const expiresAt = new Date(now + NFC_UNLOCK_DURATION_MS).toISOString();
 
-    await pgPool.query(
-      `INSERT INTO nfc_unlocks (project_code, fingerprint_hash, unlocked_at, expires_at, unlock_method)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (project_code, fingerprint_hash)
-       DO UPDATE SET unlocked_at = EXCLUDED.unlocked_at,
-                     expires_at = EXCLUDED.expires_at,
-                     unlock_method = EXCLUDED.unlock_method`,
-      [resolved, fp, unlockedAt, expiresAt, accessMethod]
-    );
+    for (const fp of perProjectFps) {
+      await pgPool.query(
+        `INSERT INTO nfc_unlocks (project_code, fingerprint_hash, unlocked_at, expires_at, unlock_method)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (project_code, fingerprint_hash)
+         DO UPDATE SET unlocked_at = EXCLUDED.unlocked_at,
+                       expires_at = EXCLUDED.expires_at,
+                       unlock_method = EXCLUDED.unlock_method`,
+        [resolved, fp, unlockedAt, expiresAt, accessMethod]
+      );
+    }
 
     const recentLog = await pgPool.query<{ created_at: string }>(
       `SELECT created_at
        FROM booth_access_logs
-       WHERE project_code = $1 AND fingerprint_hash = $2 AND access_method = $3
+       WHERE project_code = $1 AND fingerprint_hash = ANY($2) AND access_method = $3
        ORDER BY id DESC
        LIMIT 1`,
-      [resolved, fp, accessMethod]
+      [resolved, perProjectFps, accessMethod]
     );
     const lastTs = recentLog.rows[0] ? Date.parse(recentLog.rows[0].created_at) : 0;
     const isDuplicateBurst = Number.isFinite(lastTs) && now - lastTs < 15_000;
@@ -379,7 +432,7 @@ export const postgresBackend: ExhibitionDbBackend = {
       await pgPool.query(
         `INSERT INTO booth_access_logs (project_code, access_method, fingerprint_hash, created_at)
          VALUES ($1, $2, $3, $4)`,
-        [resolved, accessMethod, fp, unlockedAt]
+        [resolved, accessMethod, perProjectFps[0], unlockedAt]
       );
       if (accessMethod === 'qr') {
         await pgPool.query(
@@ -394,7 +447,7 @@ export const postgresBackend: ExhibitionDbBackend = {
       }
     }
 
-    const detail = await this.getPublicProjectDetail(resolved, params.visitorToken);
+    const detail = await this.getPublicProjectDetail(resolved, cleanTokens);
     if (!detail) {
       return { ok: false, status: 500, error: 'Failed to load unlocked project.' };
     }
@@ -403,6 +456,11 @@ export const postgresBackend: ExhibitionDbBackend = {
 
   async createProjectReview(params) {
     const pgPool = await ensureReady();
+    const cleanTokens = normalizeVisitorTokens(params.visitorTokens);
+    if (cleanTokens.length === 0) {
+      return { ok: false, status: 400, error: 'Invalid visitor session identifier.' };
+    }
+
     const resolved = await resolveProjectCode(pgPool, params.codeOrId);
     if (!resolved) {
       return { ok: false, status: 404, error: 'Project not found.' };
@@ -416,25 +474,14 @@ export const postgresBackend: ExhibitionDbBackend = {
       return { ok: false, status: 404, error: 'Project is not publicly visible.' };
     }
 
-    const fp = hashVisitorFingerprint(resolved, params.visitorToken);
-    const existingRes = await pgPool.query<{ id: number; comment: string }>(
-      'SELECT id, comment FROM reviews WHERE project_code = $1 AND fingerprint_hash = $2',
-      [resolved, fp]
-    );
-    const existing = existingRes.rows[0];
+    const perProjectFps = cleanTokens.map((t) => hashVisitorFingerprint(resolved, t));
+    const globalFps = cleanTokens.map((t) => hashGlobalDeviceFingerprint(t));
 
-    if (existing) {
-      if (!existing.comment.trim() && params.comment.trim()) {
-        await pgPool.query(
-          'UPDATE reviews SET comment = $1, visitor_name = $2 WHERE id = $3',
-          [params.comment, params.visitorName, existing.id]
-        );
-        const updatedDetail = await this.getPublicProjectDetail(resolved, params.visitorToken);
-        if (!updatedDetail) {
-          return { ok: false, status: 500, error: 'Failed to reload updated project detail.' };
-        }
-        return { ok: true, detail: updatedDetail };
-      }
+    const existingRes = await pgPool.query<{ id: number }>(
+      'SELECT id FROM reviews WHERE project_code = $1 AND fingerprint_hash = ANY($2) LIMIT 1',
+      [resolved, perProjectFps]
+    );
+    if (existingRes.rows[0]) {
       return {
         ok: false,
         status: 409,
@@ -442,7 +489,22 @@ export const postgresBackend: ExhibitionDbBackend = {
       };
     }
 
-    const activeUnlock = await getActiveTapUnlock(pgPool, resolved, fp);
+    const ratingLimitMode = await getRatingLimitMode(pgPool);
+    if (ratingLimitMode === 'global') {
+      const otherRes = await pgPool.query<{ project_code: string }>(
+        "SELECT project_code FROM reviews WHERE device_fingerprint_hash <> '' AND device_fingerprint_hash = ANY($1) LIMIT 1",
+        [globalFps]
+      );
+      if (otherRes.rows[0]) {
+        return {
+          ok: false,
+          status: 409,
+          error: `This device has already submitted its 1 exhibition rating (for ${otherRes.rows[0].project_code}). Only 1 rating per device is allowed.`,
+        };
+      }
+    }
+
+    const activeUnlock = await getActiveTapUnlock(pgPool, resolved, perProjectFps);
     if (!activeUnlock) {
       return {
         ok: false,
@@ -452,13 +514,26 @@ export const postgresBackend: ExhibitionDbBackend = {
     }
 
     const nowIso = new Date().toISOString();
-    await pgPool.query(
-      `INSERT INTO reviews (project_code, visitor_name, rating, comment, fingerprint_hash, is_hidden, created_at)
-       VALUES ($1, $2, $3, $4, $5, 0, $6)`,
-      [resolved, params.visitorName, params.rating, params.comment, fp, nowIso]
-    );
+    try {
+      await pgPool.query(
+        `INSERT INTO reviews (
+          project_code, visitor_name, rating, comment, fingerprint_hash, device_fingerprint_hash, is_hidden, created_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, 0, $7)`,
+        [resolved, params.visitorName, params.rating, params.comment, perProjectFps[0], globalFps[0], nowIso]
+      );
+    } catch (err) {
+      const pgCode = (err as { code?: string } | null)?.code;
+      if (pgCode === '23505') {
+        return {
+          ok: false,
+          status: 409,
+          error: 'A rating from this device has already been recorded for this project.',
+        };
+      }
+      throw err;
+    }
 
-    const detail = await this.getPublicProjectDetail(resolved, params.visitorToken);
+    const detail = await this.getPublicProjectDetail(resolved, cleanTokens);
     if (!detail) {
       return { ok: false, status: 500, error: 'Failed to reload updated project detail.' };
     }
@@ -543,9 +618,12 @@ export const postgresBackend: ExhibitionDbBackend = {
       createdAt: r.created_at,
     }));
 
+    const ratingLimitMode = await getRatingLimitMode(pgPool);
+
     return {
       projects,
       reviews,
+      ratingLimitMode,
       stats: {
         totalProjects: projects.length,
         visibleProjects: projects.filter((p) => p.isVisible).length,
@@ -555,6 +633,17 @@ export const postgresBackend: ExhibitionDbBackend = {
         totalQrScans: projects.reduce((sum, p) => sum + p.qrScanCount, 0),
       },
     };
+  },
+
+  async setAdminRatingLimitMode(mode: RatingLimitMode) {
+    const pgPool = await ensureReady();
+    const normalized: RatingLimitMode = mode === 'per_booth' ? 'per_booth' : 'global';
+    await pgPool.query(
+      `INSERT INTO admin_config (key, value)
+       VALUES ('rating_limit_mode', $1)
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+      [normalized]
+    );
   },
 
   async rotateProjectTapToken(code: string) {

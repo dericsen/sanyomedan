@@ -8,6 +8,7 @@ import type {
   AdminProjectItem,
   ProjectDetailResponse,
   ProjectWithRatings,
+  RatingLimitMode,
 } from '../types/exhibition.ts';
 import {
   type ExhibitionDbBackend,
@@ -15,6 +16,7 @@ import {
   type ReviewRowDb,
   NFC_UNLOCK_DURATION_MS,
   generateNfcTapToken,
+  hashGlobalDeviceFingerprint,
   hashScryptPassword,
   hashVisitorFingerprint,
   mapProjectRow,
@@ -120,6 +122,15 @@ if (!unlockColumns.some((col) => col.name === 'unlock_method')) {
   db.exec("ALTER TABLE nfc_unlocks ADD COLUMN unlock_method TEXT NOT NULL DEFAULT 'nfc'");
 }
 
+const reviewColumns = db
+  .prepare('PRAGMA table_info(reviews)')
+  .all() as unknown as { name: string }[];
+
+if (!reviewColumns.some((col) => col.name === 'device_fingerprint_hash')) {
+  db.exec("ALTER TABLE reviews ADD COLUMN device_fingerprint_hash TEXT NOT NULL DEFAULT ''");
+}
+db.exec('CREATE INDEX IF NOT EXISTS idx_reviews_device_fp ON reviews(device_fingerprint_hash)');
+
 const insertProjectStmt = db.prepare(`
   INSERT OR IGNORE INTO projects (
     project_code, excel_row, excel_id, pic_name, nim_pic,
@@ -215,19 +226,51 @@ function getAllActiveReviewsGrouped(): Map<string, ReviewRowDb[]> {
   return map;
 }
 
+function normalizeVisitorTokens(tokens: string[]): string[] {
+  const seen = new Set<string>();
+  for (const raw of tokens) {
+    const trimmed = typeof raw === 'string' ? raw.trim() : '';
+    if (trimmed.length >= 8 && trimmed.length <= 128) {
+      seen.add(trimmed);
+    }
+  }
+  return Array.from(seen);
+}
+
+function buildPlaceholders(count: number): string {
+  return Array.from({ length: count }, () => '?').join(', ');
+}
+
+function getRatingLimitMode(): RatingLimitMode {
+  const row = db
+    .prepare("SELECT value FROM admin_config WHERE key = 'rating_limit_mode'")
+    .get() as { value: string } | undefined;
+  return row?.value === 'per_booth' ? 'per_booth' : 'global';
+}
+
 function getActiveTapUnlock(
   projectCode: string,
-  fingerprintHash: string
+  fingerprintHashes: string[]
 ): { expires_at: string } | null {
-  const row = db
-    .prepare('SELECT expires_at FROM nfc_unlocks WHERE project_code = ? AND fingerprint_hash = ?')
-    .get(projectCode, fingerprintHash) as { expires_at: string } | undefined;
-  if (!row) return null;
-  const expiresMs = Date.parse(row.expires_at);
-  if (!Number.isFinite(expiresMs) || expiresMs <= Date.now()) {
-    return null;
+  if (fingerprintHashes.length === 0) return null;
+  const placeholders = buildPlaceholders(fingerprintHashes.length);
+  const rows = db
+    .prepare(
+      `SELECT expires_at FROM nfc_unlocks WHERE project_code = ? AND fingerprint_hash IN (${placeholders})`
+    )
+    .all(projectCode, ...fingerprintHashes) as { expires_at: string }[];
+
+  const now = Date.now();
+  let bestRow: { expires_at: string } | null = null;
+  let bestMs = 0;
+  for (const row of rows) {
+    const expiresMs = Date.parse(row.expires_at);
+    if (Number.isFinite(expiresMs) && expiresMs > now && expiresMs > bestMs) {
+      bestMs = expiresMs;
+      bestRow = row;
+    }
   }
-  return row;
+  return bestRow;
 }
 
 export const sqliteBackend: ExhibitionDbBackend = {
@@ -244,7 +287,7 @@ export const sqliteBackend: ExhibitionDbBackend = {
 
   async getPublicProjectDetail(
     codeOrId: string,
-    visitorToken: string | null
+    visitorTokens: string[]
   ): Promise<ProjectDetailResponse | null> {
     const resolved = resolveProjectCode(codeOrId);
     if (!resolved) return null;
@@ -263,24 +306,42 @@ export const sqliteBackend: ExhibitionDbBackend = {
       )
       .all(resolved) as unknown as ReviewRowDb[];
 
+    const cleanTokens = normalizeVisitorTokens(visitorTokens);
+    const ratingLimitMode = getRatingLimitMode();
     let hasReviewed = false;
+    let ratedOtherProjectCode: string | null = null;
     let canRate = false;
     let tapUnlockExpiresAt: string | null = null;
 
-    if (visitorToken) {
-      const fp = hashVisitorFingerprint(resolved, visitorToken);
+    if (cleanTokens.length > 0) {
+      const perProjectFps = cleanTokens.map((t) => hashVisitorFingerprint(resolved, t));
+      const globalFps = cleanTokens.map((t) => hashGlobalDeviceFingerprint(t));
+      const placeholders = buildPlaceholders(perProjectFps.length);
+
       const existing = db
-        .prepare('SELECT id FROM reviews WHERE project_code = ? AND fingerprint_hash = ?')
-        .get(resolved, fp);
+        .prepare(
+          `SELECT id FROM reviews WHERE project_code = ? AND fingerprint_hash IN (${placeholders}) LIMIT 1`
+        )
+        .get(resolved, ...perProjectFps);
       hasReviewed = Boolean(existing);
 
-      const activeUnlock = getActiveTapUnlock(resolved, fp);
-      if (activeUnlock) {
-        canRate = true;
-        tapUnlockExpiresAt = activeUnlock.expires_at;
-      } else if (hasReviewed) {
-        canRate = true;
+      if (!hasReviewed && ratingLimitMode === 'global') {
+        const globalPlaceholders = buildPlaceholders(globalFps.length);
+        const otherRow = db
+          .prepare(
+            `SELECT project_code FROM reviews WHERE device_fingerprint_hash <> '' AND device_fingerprint_hash IN (${globalPlaceholders}) LIMIT 1`
+          )
+          .get(...globalFps) as { project_code: string } | undefined;
+        if (otherRow) {
+          ratedOtherProjectCode = otherRow.project_code;
+        }
       }
+
+      const activeUnlock = getActiveTapUnlock(resolved, perProjectFps);
+      if (activeUnlock) {
+        tapUnlockExpiresAt = activeUnlock.expires_at;
+      }
+      canRate = Boolean(activeUnlock) && !hasReviewed && !ratedOtherProjectCode;
     }
 
     return {
@@ -295,12 +356,19 @@ export const sqliteBackend: ExhibitionDbBackend = {
         createdAt: r.created_at,
       })),
       hasReviewed,
+      ratedOtherProjectCode,
+      ratingLimitMode,
       canRate,
       tapUnlockExpiresAt,
     };
   },
 
   async unlockProjectViaTap(params) {
+    const cleanTokens = normalizeVisitorTokens(params.visitorTokens);
+    if (cleanTokens.length === 0) {
+      return { ok: false, status: 400, error: 'Invalid visitor session identifier.' };
+    }
+
     const resolved = resolveProjectCode(params.codeOrId);
     if (!resolved) {
       return { ok: false, status: 404, error: 'Project not found.' };
@@ -324,29 +392,33 @@ export const sqliteBackend: ExhibitionDbBackend = {
     }
 
     const accessMethod = params.method === 'qr' ? 'qr' : 'nfc';
-    const fp = hashVisitorFingerprint(resolved, params.visitorToken);
+    const perProjectFps = cleanTokens.map((t) => hashVisitorFingerprint(resolved, t));
     const now = Date.now();
     const unlockedAt = new Date(now).toISOString();
     const expiresAt = new Date(now + NFC_UNLOCK_DURATION_MS).toISOString();
 
-    db.prepare(
+    const unlockStmt = db.prepare(
       `INSERT INTO nfc_unlocks (project_code, fingerprint_hash, unlocked_at, expires_at, unlock_method)
        VALUES (?, ?, ?, ?, ?)
        ON CONFLICT(project_code, fingerprint_hash)
        DO UPDATE SET unlocked_at = excluded.unlocked_at,
                      expires_at = excluded.expires_at,
                      unlock_method = excluded.unlock_method`
-    ).run(resolved, fp, unlockedAt, expiresAt, accessMethod);
+    );
+    for (const fp of perProjectFps) {
+      unlockStmt.run(resolved, fp, unlockedAt, expiresAt, accessMethod);
+    }
 
+    const placeholders = buildPlaceholders(perProjectFps.length);
     const recentLog = db
       .prepare(
         `SELECT created_at
          FROM booth_access_logs
-         WHERE project_code = ? AND fingerprint_hash = ? AND access_method = ?
+         WHERE project_code = ? AND fingerprint_hash IN (${placeholders}) AND access_method = ?
          ORDER BY id DESC
          LIMIT 1`
       )
-      .get(resolved, fp, accessMethod) as { created_at: string } | undefined;
+      .get(resolved, ...perProjectFps, accessMethod) as { created_at: string } | undefined;
 
     const lastTs = recentLog ? Date.parse(recentLog.created_at) : 0;
     const isDuplicateBurst = Number.isFinite(lastTs) && now - lastTs < 15_000;
@@ -355,7 +427,7 @@ export const sqliteBackend: ExhibitionDbBackend = {
       db.prepare(
         `INSERT INTO booth_access_logs (project_code, access_method, fingerprint_hash, created_at)
          VALUES (?, ?, ?, ?)`
-      ).run(resolved, accessMethod, fp, unlockedAt);
+      ).run(resolved, accessMethod, perProjectFps[0], unlockedAt);
 
       if (accessMethod === 'qr') {
         db.prepare(
@@ -368,7 +440,7 @@ export const sqliteBackend: ExhibitionDbBackend = {
       }
     }
 
-    const detail = await this.getPublicProjectDetail(resolved, params.visitorToken);
+    const detail = await this.getPublicProjectDetail(resolved, cleanTokens);
     if (!detail) {
       return { ok: false, status: 500, error: 'Failed to load unlocked project.' };
     }
@@ -376,6 +448,11 @@ export const sqliteBackend: ExhibitionDbBackend = {
   },
 
   async createProjectReview(params) {
+    const cleanTokens = normalizeVisitorTokens(params.visitorTokens);
+    if (cleanTokens.length === 0) {
+      return { ok: false, status: 400, error: 'Invalid visitor session identifier.' };
+    }
+
     const resolved = resolveProjectCode(params.codeOrId);
     if (!resolved) {
       return { ok: false, status: 404, error: 'Project not found.' };
@@ -388,24 +465,17 @@ export const sqliteBackend: ExhibitionDbBackend = {
       return { ok: false, status: 404, error: 'Project is not publicly visible.' };
     }
 
-    const fp = hashVisitorFingerprint(resolved, params.visitorToken);
+    const perProjectFps = cleanTokens.map((t) => hashVisitorFingerprint(resolved, t));
+    const globalFps = cleanTokens.map((t) => hashGlobalDeviceFingerprint(t));
+    const placeholders = buildPlaceholders(perProjectFps.length);
+
     const existing = db
-      .prepare('SELECT id, comment FROM reviews WHERE project_code = ? AND fingerprint_hash = ?')
-      .get(resolved, fp) as { id: number; comment: string } | undefined;
+      .prepare(
+        `SELECT id FROM reviews WHERE project_code = ? AND fingerprint_hash IN (${placeholders}) LIMIT 1`
+      )
+      .get(resolved, ...perProjectFps) as { id: number } | undefined;
 
     if (existing) {
-      if (!existing.comment.trim() && params.comment.trim()) {
-        db.prepare('UPDATE reviews SET comment = ?, visitor_name = ? WHERE id = ?').run(
-          params.comment,
-          params.visitorName,
-          existing.id
-        );
-        const updatedDetail = await this.getPublicProjectDetail(resolved, params.visitorToken);
-        if (!updatedDetail) {
-          return { ok: false, status: 500, error: 'Failed to reload updated project detail.' };
-        }
-        return { ok: true, detail: updatedDetail };
-      }
       return {
         ok: false,
         status: 409,
@@ -413,7 +483,24 @@ export const sqliteBackend: ExhibitionDbBackend = {
       };
     }
 
-    const activeUnlock = getActiveTapUnlock(resolved, fp);
+    const ratingLimitMode = getRatingLimitMode();
+    if (ratingLimitMode === 'global') {
+      const globalPlaceholders = buildPlaceholders(globalFps.length);
+      const otherRow = db
+        .prepare(
+          `SELECT project_code FROM reviews WHERE device_fingerprint_hash <> '' AND device_fingerprint_hash IN (${globalPlaceholders}) LIMIT 1`
+        )
+        .get(...globalFps) as { project_code: string } | undefined;
+      if (otherRow) {
+        return {
+          ok: false,
+          status: 409,
+          error: `This device has already submitted its 1 exhibition rating (for ${otherRow.project_code}). Only 1 rating per device is allowed.`,
+        };
+      }
+    }
+
+    const activeUnlock = getActiveTapUnlock(resolved, perProjectFps);
     if (!activeUnlock) {
       return {
         ok: false,
@@ -423,12 +510,25 @@ export const sqliteBackend: ExhibitionDbBackend = {
     }
 
     const nowIso = new Date().toISOString();
-    db.prepare(
-      `INSERT INTO reviews (project_code, visitor_name, rating, comment, fingerprint_hash, is_hidden, created_at)
-       VALUES (?, ?, ?, ?, ?, 0, ?)`
-    ).run(resolved, params.visitorName, params.rating, params.comment, fp, nowIso);
+    try {
+      db.prepare(
+        `INSERT INTO reviews (
+          project_code, visitor_name, rating, comment, fingerprint_hash, device_fingerprint_hash, is_hidden, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 0, ?)`
+      ).run(resolved, params.visitorName, params.rating, params.comment, perProjectFps[0], globalFps[0], nowIso);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('UNIQUE') || msg.includes('CONSTRAINT')) {
+        return {
+          ok: false,
+          status: 409,
+          error: 'A rating from this device has already been recorded for this project.',
+        };
+      }
+      throw err;
+    }
 
-    const detail = await this.getPublicProjectDetail(resolved, params.visitorToken);
+    const detail = await this.getPublicProjectDetail(resolved, cleanTokens);
     if (!detail) {
       return { ok: false, status: 500, error: 'Failed to reload updated project detail.' };
     }
@@ -511,9 +611,12 @@ export const sqliteBackend: ExhibitionDbBackend = {
       createdAt: r.created_at,
     }));
 
+    const ratingLimitMode = getRatingLimitMode();
+
     return {
       projects,
       reviews,
+      ratingLimitMode,
       stats: {
         totalProjects: projects.length,
         visibleProjects: projects.filter((p) => p.isVisible).length,
@@ -523,6 +626,15 @@ export const sqliteBackend: ExhibitionDbBackend = {
         totalQrScans: projects.reduce((sum, p) => sum + p.qrScanCount, 0),
       },
     };
+  },
+
+  async setAdminRatingLimitMode(mode: RatingLimitMode) {
+    const normalized: RatingLimitMode = mode === 'per_booth' ? 'per_booth' : 'global';
+    db.prepare(
+      `INSERT INTO admin_config (key, value)
+       VALUES ('rating_limit_mode', ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+    ).run(normalized);
   },
 
   async rotateProjectTapToken(code: string) {

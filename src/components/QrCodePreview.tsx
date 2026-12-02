@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import JSZip from 'jszip';
 import QRCode from 'qrcode';
 import type { AdminProjectItem } from '../types/exhibition.ts';
 
@@ -8,6 +9,8 @@ interface QrCodePreviewProps {
   size?: number;
   className?: string;
 }
+
+type BoothQrPosterMeta = Pick<AdminProjectItem, 'projectCode' | 'title' | 'picName' | 'category'>;
 
 export async function generateQrDataUrl(value: string, width = 420): Promise<string> {
   return QRCode.toDataURL(value, {
@@ -21,10 +24,10 @@ export async function generateQrDataUrl(value: string, width = 420): Promise<str
   });
 }
 
-export async function downloadBoothQrPosterPng(
-  project: Pick<AdminProjectItem, 'projectCode' | 'title' | 'picName' | 'category'>,
+async function renderBoothQrPosterCanvas(
+  project: BoothQrPosterMeta,
   qrUrl: string
-): Promise<void> {
+): Promise<HTMLCanvasElement | null> {
   const qrDataUrl = await generateQrDataUrl(qrUrl, 520);
   const qrImg = new Image();
   await new Promise<void>((resolve, reject) => {
@@ -37,7 +40,7 @@ export async function downloadBoothQrPosterPng(
   canvas.width = 760;
   canvas.height = 980;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) return null;
 
   // Clean crisp white card background for physical printing
   ctx.fillStyle = '#FFFFFF';
@@ -104,10 +107,58 @@ export async function downloadBoothQrPosterPng(
   ctx.font = '500 18px sans-serif';
   ctx.fillText('For phones without NFC — point your camera to open & unlock rating', canvas.width / 2, 916);
 
+  return canvas;
+}
+
+function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error('Failed to encode PNG blob'));
+    }, 'image/png');
+  });
+}
+
+function triggerBlobDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
-  link.download = `Sanyo-QR-${project.projectCode}.png`;
-  link.href = canvas.toDataURL('image/png');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
   link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function downloadBoothQrPosterPng(
+  project: BoothQrPosterMeta,
+  qrUrl: string
+): Promise<void> {
+  const canvas = await renderBoothQrPosterCanvas(project, qrUrl);
+  if (!canvas) return;
+  const blob = await canvasToPngBlob(canvas);
+  triggerBlobDownload(blob, `Sanyo-QR-${project.projectCode}.png`);
+}
+
+export async function downloadSelectedBoothQrZip(
+  items: { project: BoothQrPosterMeta; qrUrl: string }[]
+): Promise<void> {
+  if (items.length === 0) return;
+  if (items.length === 1) {
+    await downloadBoothQrPosterPng(items[0].project, items[0].qrUrl);
+    return;
+  }
+
+  const zip = new JSZip();
+  for (const item of items) {
+    const canvas = await renderBoothQrPosterCanvas(item.project, item.qrUrl);
+    if (!canvas) continue;
+    const blob = await canvasToPngBlob(canvas);
+    zip.file(`Sanyo-QR-${item.project.projectCode}.png`, blob);
+  }
+
+  const zipBlob = await zip.generateAsync({ type: 'blob' });
+  triggerBlobDownload(zipBlob, `Sanyo-Exhibition-QR-${items.length}-Booths.zip`);
 }
 
 export function QrCodePreview({ value, label, size = 84, className = '' }: QrCodePreviewProps) {

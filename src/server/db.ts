@@ -1,4 +1,4 @@
-import type { BoothAccessMethod } from '../types/exhibition.ts';
+import type { BoothAccessMethod, RatingLimitMode } from '../types/exhibition.ts';
 import { postgresBackend } from './dbPostgres.ts';
 import {
   DatabaseConfigError,
@@ -41,15 +41,15 @@ export async function listPublicProjects() {
 
 export async function getPublicProjectDetail(
   codeOrId: string,
-  visitorToken: string | null
+  visitorTokens: string[]
 ) {
-  return (await getBackend()).getPublicProjectDetail(codeOrId, visitorToken);
+  return (await getBackend()).getPublicProjectDetail(codeOrId, visitorTokens);
 }
 
 export async function unlockProjectViaTap(params: {
   codeOrId: string;
   tapToken: string;
-  visitorToken: string;
+  visitorTokens: string[];
   method?: BoothAccessMethod;
 }) {
   return (await getBackend()).unlockProjectViaTap(params);
@@ -60,7 +60,7 @@ export async function createProjectReview(params: {
   visitorName: string;
   rating: number;
   comment: string;
-  visitorToken: string;
+  visitorTokens: string[];
 }) {
   return (await getBackend()).createProjectReview(params);
 }
@@ -79,6 +79,10 @@ export async function verifyAdminPassword(password: string) {
 
 export async function getAdminOverview() {
   return (await getBackend()).getAdminOverview();
+}
+
+export async function setAdminRatingLimitMode(mode: RatingLimitMode) {
+  return (await getBackend()).setAdminRatingLimitMode(mode);
 }
 
 export async function rotateProjectTapToken(code: string) {

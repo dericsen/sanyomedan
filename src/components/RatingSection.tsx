@@ -10,8 +10,9 @@ interface RatingSectionProps {
 }
 
 export function RatingSection({ detail, onUpdated, tapNotice }: RatingSectionProps) {
-  const { project, reviews, hasReviewed, canRate } = detail;
-  const isRatingLocked = !canRate && !hasReviewed;
+  const { project, reviews, hasReviewed, ratedOtherProjectCode, ratingLimitMode, canRate } = detail;
+  const blockedByOtherBooth = Boolean(ratedOtherProjectCode) && !hasReviewed;
+  const isRatingLocked = !canRate && !hasReviewed && !blockedByOtherBooth;
 
   const [selectedRating, setSelectedRating] = useState<number>(0);
   const [hoverRating, setHoverRating] = useState<number>(0);
@@ -177,9 +178,64 @@ export function RatingSection({ detail, onUpdated, tapNotice }: RatingSectionPro
           </div>
         </div>
 
-        {/* Right: Submit Rating & Feedback Form (Locked until NFC tap at this booth) */}
+        {/* Right: Submit Rating & Feedback Form (Locked until NFC tap or when device rating limit reached) */}
         <div className="lg:col-span-7">
-          {isRatingLocked ? (
+          {hasReviewed ? (
+            <div className="p-6 sm:p-8 rounded-sm expo-surface-inset flex flex-col justify-between gap-6 h-full">
+              <div className="space-y-4">
+                <div className="flex items-center gap-2.5 text-xs font-mono-tabular uppercase tracking-widest text-emerald-400">
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  <span>Rating Recorded · 1 Per Device</span>
+                </div>
+
+                <h3 className="font-display text-xl sm:text-2xl font-bold text-[#F4F4F0]">
+                  Thank you — your rating from this device has been saved
+                </h3>
+
+                <p className="text-sm text-neutral-300 leading-relaxed max-w-xl">
+                  Your evaluation for <span className="font-semibold text-white">{project.title}</span> ({project.projectCode}) is recorded. Each device can only submit 1 rating{ratingLimitMode === 'global' ? ' across the entire exhibition' : ' for this booth'}.
+                </p>
+
+                {successMsg && (
+                  <div
+                    role="status"
+                    className="flex items-start gap-2.5 rounded-sm border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5 text-sm text-emerald-200"
+                  >
+                    <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-400" aria-hidden="true" />
+                    <span>{successMsg}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="border-t border-white/10 pt-5 flex items-center justify-between text-xs font-mono-tabular text-neutral-500">
+                <span>Booth {project.projectCode}</span>
+                <span>Duplicate submissions disabled</span>
+              </div>
+            </div>
+          ) : blockedByOtherBooth ? (
+            <div className="p-6 sm:p-8 rounded-sm expo-surface-inset flex flex-col justify-between gap-6 h-full">
+              <div className="space-y-4">
+                <div className="flex items-center gap-2.5 text-xs font-mono-tabular uppercase tracking-widest text-amber-400">
+                  <Lock className="h-4 w-4" aria-hidden="true" />
+                  <span>1 Rating Per Device Limit</span>
+                </div>
+
+                <h3 className="font-display text-xl sm:text-2xl font-bold text-[#F4F4F0]">
+                  This device has already used its exhibition rating
+                </h3>
+
+                <p className="text-sm text-neutral-300 leading-relaxed max-w-xl">
+                  Your device has already submitted a rating for{' '}
+                  <span className="font-mono-tabular font-semibold text-white">{ratedOtherProjectCode}</span>. To keep voting fair, only 1 rating per device is allowed across all booths.
+                </p>
+              </div>
+
+              <div className="border-t border-white/10 pt-5 flex items-center justify-between text-xs font-mono-tabular text-neutral-500">
+                <span>You can still play this game!</span>
+                <span>Booth {project.projectCode}</span>
+              </div>
+            </div>
+          ) : isRatingLocked ? (
             <div className="p-6 sm:p-8 rounded-sm expo-surface-inset flex flex-col justify-between gap-6 h-full">
               <div className="space-y-4">
                 <div className="flex items-center gap-2.5 text-xs font-mono-tabular uppercase tracking-widest text-[#FF3B1D]">
@@ -222,7 +278,7 @@ export function RatingSection({ detail, onUpdated, tapNotice }: RatingSectionPro
             onSubmit={handleSubmitFeedback}
             className="p-5 sm:p-6 rounded-sm expo-surface-inset space-y-5"
           >
-            {!hasReviewed && (tapNotice?.type === 'success' || detail.tapUnlockExpiresAt) && (
+            {(tapNotice?.type === 'success' || detail.tapUnlockExpiresAt) && (
               <div
                 role="status"
                 className="flex items-start gap-2.5 rounded-sm border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-200"
@@ -231,7 +287,7 @@ export function RatingSection({ detail, onUpdated, tapNotice }: RatingSectionPro
                 <span>
                   {tapNotice?.type === 'success'
                     ? tapNotice.text
-                    : `Booth pass active for ${project.projectCode}. You can submit 1 rating from this device.`}
+                    : `Booth pass active for ${project.projectCode}. Each device can submit 1 final rating.`}
                 </span>
               </div>
             )}
@@ -314,11 +370,9 @@ export function RatingSection({ detail, onUpdated, tapNotice }: RatingSectionPro
               />
             </div>
 
-            {hasReviewed && (
-              <p className="text-xs text-neutral-300 font-medium">
-                This device has already submitted a rating for {project.projectCode}. Duplicate ratings are disabled.
-              </p>
-            )}
+            <p className="text-xs text-neutral-400">
+              Note: Each device can only submit 1 final rating — include any written comment before submitting.
+            </p>
 
             {errorMsg && (
               <div

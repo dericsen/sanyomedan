@@ -3,6 +3,7 @@ import type {
   BoothAccessMethod,
   ProjectDetailResponse,
   ProjectWithRatings,
+  RatingLimitMode,
 } from '../types/exhibition.ts';
 
 const VISITOR_TOKEN_KEY = 'axis_expo_visitor_token_v1';
@@ -57,6 +58,7 @@ export async function fetchProjects(params?: {
 export async function fetchProjectDetail(code: string): Promise<ProjectDetailResponse> {
   const token = getVisitorToken();
   const res = await fetch(`/api/projects/${encodeURIComponent(code)}`, {
+    credentials: 'same-origin',
     headers: {
       'x-visitor-token': token,
     },
@@ -78,6 +80,7 @@ export async function unlockProjectWithNfcTap(
   const token = getVisitorToken();
   const res = await fetch(`/api/projects/${encodeURIComponent(code)}/unlock`, {
     method: 'POST',
+    credentials: 'same-origin',
     headers: {
       'Content-Type': 'application/json',
       'x-visitor-token': token,
@@ -102,6 +105,7 @@ export async function submitProjectReview(
   const token = getVisitorToken();
   const res = await fetch(`/api/projects/${encodeURIComponent(code)}/reviews`, {
     method: 'POST',
+    credentials: 'same-origin',
     headers: {
       'Content-Type': 'application/json',
       'x-visitor-token': token,
@@ -217,6 +221,23 @@ export async function moderateAdminReview(
   });
   if (res.status === 401) throw new Error('ADMIN_UNAUTHORIZED');
   if (!res.ok) throw new Error('Failed to update review visibility.');
+  return (await res.json()) as AdminOverviewResponse;
+}
+
+export async function updateAdminSettings(
+  token: string,
+  settings: { ratingLimitMode: RatingLimitMode }
+): Promise<AdminOverviewResponse> {
+  const res = await fetch('/api/admin/settings', {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(settings),
+  });
+  if (res.status === 401) throw new Error('ADMIN_UNAUTHORIZED');
+  if (!res.ok) throw new Error('Failed to update exhibition settings.');
   return (await res.json()) as AdminOverviewResponse;
 }
 

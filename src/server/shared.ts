@@ -7,6 +7,7 @@ import type {
   ProjectDetailResponse,
   ProjectWithRatings,
   RatingDistribution,
+  RatingLimitMode,
 } from '../types/exhibition.ts';
 
 export const NFC_UNLOCK_DURATION_MS = 60 * 60 * 1000; // 60 minutes per booth tap
@@ -49,12 +50,12 @@ export interface ExhibitionDbBackend {
   listPublicProjects(): Promise<ProjectWithRatings[]>;
   getPublicProjectDetail(
     codeOrId: string,
-    visitorToken: string | null
+    visitorTokens: string[]
   ): Promise<ProjectDetailResponse | null>;
   unlockProjectViaTap(params: {
     codeOrId: string;
     tapToken: string;
-    visitorToken: string;
+    visitorTokens: string[];
     method?: BoothAccessMethod;
   }): Promise<
     | { ok: true; detail: ProjectDetailResponse }
@@ -65,7 +66,7 @@ export interface ExhibitionDbBackend {
     visitorName: string;
     rating: number;
     comment: string;
-    visitorToken: string;
+    visitorTokens: string[];
   }): Promise<
     | { ok: true; detail: ProjectDetailResponse }
     | { ok: false; status: number; error: string }
@@ -77,6 +78,7 @@ export interface ExhibitionDbBackend {
   claimInitialAdminPassword(password: string): Promise<boolean>;
   verifyAdminPassword(password: string): Promise<boolean>;
   getAdminOverview(): Promise<AdminOverviewResponse>;
+  setAdminRatingLimitMode(mode: RatingLimitMode): Promise<void>;
   rotateProjectTapToken(code: string): Promise<boolean>;
   updateProjectAdminFlags(
     code: string,
@@ -102,6 +104,13 @@ export function hashVisitorFingerprint(projectCode: string, visitorToken: string
   return crypto
     .createHash('sha256')
     .update(`${projectCode}:${visitorToken}`)
+    .digest('hex');
+}
+
+export function hashGlobalDeviceFingerprint(visitorToken: string): string {
+  return crypto
+    .createHash('sha256')
+    .update(`GLOBAL_EXHIBITION:${visitorToken}`)
     .digest('hex');
 }
 

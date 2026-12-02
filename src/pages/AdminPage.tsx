@@ -26,13 +26,19 @@ import {
   rotateAdminProjectTapToken,
   setupAdminPassword,
   updateAdminProject,
+  updateAdminSettings,
 } from '../lib/api.ts';
 import {
   QrCodePreview,
   downloadBoothQrPosterPng,
+  downloadSelectedBoothQrZip,
   generateQrDataUrl,
 } from '../components/QrCodePreview.tsx';
-import type { AdminOverviewResponse, AdminProjectItem } from '../types/exhibition.ts';
+import type {
+  AdminOverviewResponse,
+  AdminProjectItem,
+  RatingLimitMode,
+} from '../types/exhibition.ts';
 
 export function AdminPage() {
   const [token, setToken] = useState<string | null>(null);
@@ -56,6 +62,10 @@ export function AdminPage() {
   const [rotatingCode, setRotatingCode] = useState<string | null>(null);
   const [qrModalProject, setQrModalProject] = useState<AdminProjectItem | null>(null);
   const [printingQr, setPrintingQr] = useState<boolean>(false);
+  const [downloadingQr, setDownloadingQr] = useState<boolean>(false);
+  const [selectedQrCodes, setSelectedQrCodes] = useState<string[]>([]);
+  const [qrSearch, setQrSearch] = useState<string>('');
+  const [savingSetting, setSavingSetting] = useState<boolean>(false);
   const [printItems, setPrintItems] = useState<
     { project: AdminProjectItem; qrUrl: string; qrDataUrl: string }[]
   >([]);
@@ -265,6 +275,46 @@ export function AdminPage() {
     }
   };
 
+  const handleToggleQrSelection = (projectCode: string) => {
+    setSelectedQrCodes((prev) =>
+      prev.includes(projectCode)
+        ? prev.filter((code) => code !== projectCode)
+        : [...prev, projectCode]
+    );
+  };
+
+  const handleDownloadSelectedQr = async (projectsToDownload: AdminProjectItem[]) => {
+    if (projectsToDownload.length === 0) return;
+    setActionError(null);
+    setDownloadingQr(true);
+    try {
+      await downloadSelectedBoothQrZip(
+        projectsToDownload.map((project) => ({
+          project,
+          qrUrl: buildQrUrl(project.projectCode, project.nfcTapToken),
+        }))
+      );
+    } catch {
+      setActionError('Failed to generate selected QR downloads.');
+    } finally {
+      setDownloadingQr(false);
+    }
+  };
+
+  const handleChangeRatingLimitMode = async (mode: RatingLimitMode) => {
+    if (!token || !overview || overview.ratingLimitMode === mode) return;
+    setActionError(null);
+    setSavingSetting(true);
+    try {
+      const updated = await updateAdminSettings(token, { ratingLimitMode: mode });
+      setOverview(updated);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to update rating limit setting.');
+    } finally {
+      setSavingSetting(false);
+    }
+  };
+
   if (!token) {
     return (
       <main className="mx-auto max-w-md px-4 py-16 sm:py-24">
@@ -433,6 +483,45 @@ export function AdminPage() {
               <p className="mt-1 font-display text-2xl font-bold text-white tabular-nums">
                 {overview.stats.totalQrScans}
               </p>
+            </div>
+          </div>
+
+          <div className="expo-panel rounded-sm p-4 sm:p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-neutral-200">
+                Device Rating Limit Policy
+              </p>
+              <p className="text-xs text-neutral-400">
+                {overview.ratingLimitMode === 'global'
+                  ? 'Strict Mode Active: Each visitor device can submit only 1 rating across the entire exhibition.'
+                  : 'Per-Booth Mode Active: Each visitor device can submit 1 rating per game booth.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-sm bg-[#0E0E11] border border-white/10 shrink-0">
+              <button
+                type="button"
+                disabled={savingSetting}
+                onClick={() => void handleChangeRatingLimitMode('global')}
+                className={`min-h-[38px] px-3.5 py-1.5 rounded-sm text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                  overview.ratingLimitMode === 'global'
+                    ? 'bg-[#FF3B1D] text-white'
+                    : 'text-neutral-400 hover:text-white'
+                }`}
+              >
+                1x Per Device (Entire Expo)
+              </button>
+              <button
+                type="button"
+                disabled={savingSetting}
+                onClick={() => void handleChangeRatingLimitMode('per_booth')}
+                className={`min-h-[38px] px-3.5 py-1.5 rounded-sm text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                  overview.ratingLimitMode === 'per_booth'
+                    ? 'bg-[#F4F4F0] text-[#0B0B0D]'
+                    : 'text-neutral-400 hover:text-white'
+                }`}
+              >
+                1x Per Booth
+              </button>
             </div>
           </div>
 
@@ -608,6 +697,24 @@ export function AdminPage() {
             </div>
             </>
           ) : activeTab === 'nfc' ? (
+            (() => {
+              const selectedSet = new Set(selectedQrCodes);
+              const query = qrSearch.trim().toLowerCase();
+              const visibleQrProjects = query
+                ? overview.projects.filter((p) =>
+                    `${p.projectCode} ${p.title} ${p.picName} ${p.category}`
+                      .toLowerCase()
+                      .includes(query)
+                  )
+                : overview.projects;
+              const selectedProjects = overview.projects.filter((p) =>
+                selectedSet.has(p.projectCode)
+              );
+              const allVisibleSelected =
+                visibleQrProjects.length > 0 &&
+                visibleQrProjects.every((p) => selectedSet.has(p.projectCode));
+
+              return (
             <div className="space-y-4">
               <div className="expo-panel rounded-sm p-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                 <div className="space-y-1.5 flex-1 max-w-xl">
@@ -667,19 +774,113 @@ export function AdminPage() {
                 </div>
               </div>
 
+              {/* Multi-Select QR Download & Print Toolbar */}
+              <div className="expo-panel rounded-sm p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
+                  <input
+                    type="search"
+                    value={qrSearch}
+                    onChange={(e) => setQrSearch(e.target.value)}
+                    placeholder="Filter booths by code, title, or PIC..."
+                    aria-label="Filter booths for QR download"
+                    className="w-full sm:w-64 rounded-sm border border-white/15 bg-[#0E0E11] px-3 py-2 text-xs text-white placeholder:text-neutral-500 focus:border-white focus:outline-none"
+                  />
+
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-mono-tabular text-neutral-300">
+                      {selectedProjects.length} of {overview.projects.length} selected
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedQrCodes(overview.projects.map((p) => p.projectCode))
+                      }
+                      className="px-2.5 py-1.5 rounded-sm border border-white/15 bg-[#0E0E11] text-neutral-200 hover:border-white/35 cursor-pointer"
+                    >
+                      Select All
+                    </button>
+                    {query && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = new Set(selectedQrCodes);
+                          for (const p of visibleQrProjects) next.add(p.projectCode);
+                          setSelectedQrCodes(Array.from(next));
+                        }}
+                        className="px-2.5 py-1.5 rounded-sm border border-white/15 bg-[#0E0E11] text-neutral-200 hover:border-white/35 cursor-pointer"
+                      >
+                        Select Visible ({visibleQrProjects.length})
+                      </button>
+                    )}
+                    {selectedProjects.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedQrCodes([])}
+                        className="px-2.5 py-1.5 rounded-sm border border-white/15 bg-[#0E0E11] text-neutral-400 hover:text-white cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={selectedProjects.length === 0 || downloadingQr}
+                    onClick={() => void handleDownloadSelectedQr(selectedProjects)}
+                    className="min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-sm bg-[#F4F4F0] text-[#0B0B0D] text-xs font-semibold hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    {downloadingQr
+                      ? 'Building Download...'
+                      : selectedProjects.length <= 1
+                        ? `Download Selected QR (${selectedProjects.length})`
+                        : `Download Selected QR ZIP (${selectedProjects.length})`}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={selectedProjects.length === 0 || printingQr}
+                    onClick={() => void handlePrintQrCards(selectedProjects)}
+                    className="min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-sm border border-[#FF3B1D]/55 bg-[#FF3B1D]/15 text-white text-xs font-semibold hover:bg-[#FF3B1D]/25 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <Printer className="h-3.5 w-3.5 text-[#FF3B1D]" aria-hidden="true" />
+                    Print Selected QR ({selectedProjects.length})
+                  </button>
+                </div>
+              </div>
+
               <div className="md:hidden space-y-3">
-                {overview.projects.map((p) => {
+                {visibleQrProjects.map((p) => {
                   const nfcUrl = buildNfcUrl(p.projectCode, p.nfcTapToken);
                   const qrUrl = buildQrUrl(p.projectCode, p.nfcTapToken);
                   const isCopiedNfc = copiedKey === `nfc-${p.projectCode}`;
                   const isCopiedQr = copiedKey === `qr-${p.projectCode}`;
                   const isRotating = rotatingCode === p.projectCode;
+                  const isSelected = selectedSet.has(p.projectCode);
                   return (
-                    <div key={p.projectCode} className="expo-panel rounded-sm p-4 space-y-3">
+                    <div
+                      key={p.projectCode}
+                      className={`expo-panel rounded-sm p-4 space-y-3 ${
+                        isSelected ? 'ring-1 ring-[#FF3B1D]/70' : ''
+                      }`}
+                    >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <span className="text-xs font-mono-tabular text-[#FF3B1D]">{p.projectCode}</span>
-                          <p className="mt-0.5 font-semibold text-white">{p.title}</p>
+                          <label className="inline-flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => handleToggleQrSelection(p.projectCode)}
+                              aria-label={`Select ${p.projectCode} for QR download`}
+                              className="h-4 w-4 accent-[#FF3B1D] rounded-sm cursor-pointer"
+                            />
+                            <span className="text-xs font-mono-tabular text-[#FF3B1D]">
+                              {p.projectCode}
+                            </span>
+                          </label>
+                          <p className="mt-1 font-semibold text-white">{p.title}</p>
                           <p className="text-xs text-neutral-400">{p.picName}</p>
                           <div className="mt-2 flex items-center gap-3 text-[11px] font-mono-tabular">
                             <span className="inline-flex items-center gap-1 text-neutral-200">
@@ -778,6 +979,24 @@ export function AdminPage() {
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-white/10 bg-[#0E0E11] text-xs text-neutral-400 uppercase">
                     <tr>
+                      <th className="px-4 py-3.5 w-10">
+                        <input
+                          type="checkbox"
+                          checked={allVisibleSelected}
+                          onChange={() => {
+                            if (allVisibleSelected) {
+                              const visibleSet = new Set(visibleQrProjects.map((p) => p.projectCode));
+                              setSelectedQrCodes((prev) => prev.filter((c) => !visibleSet.has(c)));
+                            } else {
+                              const next = new Set(selectedQrCodes);
+                              for (const p of visibleQrProjects) next.add(p.projectCode);
+                              setSelectedQrCodes(Array.from(next));
+                            }
+                          }}
+                          aria-label="Select all visible booths"
+                          className="h-4 w-4 accent-[#FF3B1D] rounded-sm cursor-pointer"
+                        />
+                      </th>
                       <th className="px-4 py-3.5">Booth</th>
                       <th className="px-4 py-3.5">Game &amp; PIC</th>
                       <th className="px-4 py-3.5">Tap vs Scan</th>
@@ -787,14 +1006,27 @@ export function AdminPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/10">
-                    {overview.projects.map((p) => {
+                    {visibleQrProjects.map((p) => {
                       const nfcUrl = buildNfcUrl(p.projectCode, p.nfcTapToken);
                       const qrUrl = buildQrUrl(p.projectCode, p.nfcTapToken);
                       const isCopiedNfc = copiedKey === `nfc-${p.projectCode}`;
                       const isCopiedQr = copiedKey === `qr-${p.projectCode}`;
                       const isRotating = rotatingCode === p.projectCode;
+                      const isSelected = selectedSet.has(p.projectCode);
                       return (
-                        <tr key={p.projectCode} className="hover:bg-white/[0.02]">
+                        <tr
+                          key={p.projectCode}
+                          className={`hover:bg-white/[0.02] ${isSelected ? 'bg-[#FF3B1D]/[0.05]' : ''}`}
+                        >
+                          <td className="px-4 py-3.5 align-top">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => handleToggleQrSelection(p.projectCode)}
+                              aria-label={`Select ${p.projectCode} for QR download`}
+                              className="h-4 w-4 mt-0.5 accent-[#FF3B1D] rounded-sm cursor-pointer"
+                            />
+                          </td>
                           <td className="px-4 py-3.5 font-mono-tabular text-[#FF3B1D] whitespace-nowrap align-top">
                             {p.projectCode}
                           </td>
@@ -912,6 +1144,8 @@ export function AdminPage() {
                 </table>
               </div>
             </div>
+              );
+            })()
           ) : (
             <div className="space-y-4">
               {overview.reviews.length === 0 ? (

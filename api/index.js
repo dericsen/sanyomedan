@@ -735,6 +735,10 @@ function hashVisitorFingerprint(projectCode, visitorToken) {
   return crypto.createHash("sha256").update(`${projectCode}:${visitorToken}`).digest("hex");
 }
 
+function hashGlobalDeviceFingerprint(visitorToken) {
+  return crypto.createHash("sha256").update(`GLOBAL_EXHIBITION:${visitorToken}`).digest("hex");
+}
+
 function timingSafeTokenMatch(expected, provided) {
   const a = crypto.createHash("sha256").update(expected).digest();
   const b = crypto.createHash("sha256").update(provided).digest();
@@ -913,8 +917,14 @@ async function ensureReady() {
           created_at TEXT NOT NULL
         );
 
+        ALTER TABLE reviews
+          ADD COLUMN IF NOT EXISTS device_fingerprint_hash TEXT NOT NULL DEFAULT '';
+
         CREATE UNIQUE INDEX IF NOT EXISTS idx_reviews_unique_visitor
           ON reviews(project_code, fingerprint_hash);
+
+        CREATE INDEX IF NOT EXISTS idx_reviews_device_fp
+          ON reviews(device_fingerprint_hash);
 
         CREATE TABLE IF NOT EXISTS nfc_unlocks (
           project_code TEXT NOT NULL REFERENCES projects(project_code) ON DELETE CASCADE,
@@ -1037,18 +1047,41 @@ async function getAllActiveReviewsGrouped(pgPool) {
   return map;
 }
 
-async function getActiveTapUnlock(pgPool, projectCode, fingerprintHash) {
-  const res = await pgPool.query(
-    "SELECT expires_at FROM nfc_unlocks WHERE project_code = $1 AND fingerprint_hash = $2",
-    [projectCode, fingerprintHash]
-  );
-  const row = res.rows[0];
-  if (!row) return null;
-  const expiresMs = Date.parse(row.expires_at);
-  if (!Number.isFinite(expiresMs) || expiresMs <= Date.now()) {
-    return null;
+function normalizeVisitorTokens(tokens) {
+  const seen = new Set();
+  for (const raw of tokens) {
+    const trimmed = typeof raw === "string" ? raw.trim() : "";
+    if (trimmed.length >= 8 && trimmed.length <= 128) {
+      seen.add(trimmed);
+    }
   }
-  return row;
+  return Array.from(seen);
+}
+
+async function getRatingLimitMode(pgPool) {
+  const res = await pgPool.query(
+    "SELECT value FROM admin_config WHERE key = 'rating_limit_mode'"
+  );
+  return res.rows[0]?.value === "per_booth" ? "per_booth" : "global";
+}
+
+async function getActiveTapUnlock(pgPool, projectCode, fingerprintHashes) {
+  if (!fingerprintHashes || fingerprintHashes.length === 0) return null;
+  const res = await pgPool.query(
+    "SELECT expires_at FROM nfc_unlocks WHERE project_code = $1 AND fingerprint_hash = ANY($2)",
+    [projectCode, fingerprintHashes]
+  );
+  const now = Date.now();
+  let bestRow = null;
+  let bestMs = 0;
+  for (const row of res.rows) {
+    const expiresMs = Date.parse(row.expires_at);
+    if (Number.isFinite(expiresMs) && expiresMs > now && expiresMs > bestMs) {
+      bestMs = expiresMs;
+      bestRow = row;
+    }
+  }
+  return bestRow;
 }
 
 var db = {
@@ -1063,7 +1096,7 @@ var db = {
     );
   },
 
-  async getPublicProjectDetail(codeOrId, visitorToken) {
+  async getPublicProjectDetail(codeOrId, visitorTokens) {
     const pgPool = await ensureReady();
     const resolved = await resolveProjectCode(pgPool, codeOrId);
     if (!resolved) return null;
@@ -1080,23 +1113,34 @@ var db = {
        ORDER BY id DESC`,
       [resolved]
     );
+    const cleanTokens = normalizeVisitorTokens(visitorTokens || []);
+    const ratingLimitMode = await getRatingLimitMode(pgPool);
     let hasReviewed = false;
+    let ratedOtherProjectCode = null;
     let canRate = false;
     let tapUnlockExpiresAt = null;
-    if (visitorToken) {
-      const fp = hashVisitorFingerprint(resolved, visitorToken);
+    if (cleanTokens.length > 0) {
+      const perProjectFps = cleanTokens.map((t) => hashVisitorFingerprint(resolved, t));
+      const globalFps = cleanTokens.map((t) => hashGlobalDeviceFingerprint(t));
       const existing = await pgPool.query(
-        "SELECT id FROM reviews WHERE project_code = $1 AND fingerprint_hash = $2",
-        [resolved, fp]
+        "SELECT id FROM reviews WHERE project_code = $1 AND fingerprint_hash = ANY($2) LIMIT 1",
+        [resolved, perProjectFps]
       );
       hasReviewed = Boolean(existing.rows[0]);
-      const activeUnlock = await getActiveTapUnlock(pgPool, resolved, fp);
-      if (activeUnlock) {
-        canRate = true;
-        tapUnlockExpiresAt = activeUnlock.expires_at;
-      } else if (hasReviewed) {
-        canRate = true;
+      if (!hasReviewed && ratingLimitMode === "global") {
+        const otherRes = await pgPool.query(
+          "SELECT project_code FROM reviews WHERE device_fingerprint_hash <> '' AND device_fingerprint_hash = ANY($1) LIMIT 1",
+          [globalFps]
+        );
+        if (otherRes.rows[0]) {
+          ratedOtherProjectCode = otherRes.rows[0].project_code;
+        }
       }
+      const activeUnlock = await getActiveTapUnlock(pgPool, resolved, perProjectFps);
+      if (activeUnlock) {
+        tapUnlockExpiresAt = activeUnlock.expires_at;
+      }
+      canRate = Boolean(activeUnlock) && !hasReviewed && !ratedOtherProjectCode;
     }
     return {
       project: mapProjectRow(row, revRes.rows),
@@ -1110,6 +1154,8 @@ var db = {
         createdAt: r.created_at
       })),
       hasReviewed,
+      ratedOtherProjectCode,
+      ratingLimitMode,
       canRate,
       tapUnlockExpiresAt
     };
@@ -1117,6 +1163,10 @@ var db = {
 
   async unlockProjectViaTap(params) {
     const pgPool = await ensureReady();
+    const cleanTokens = normalizeVisitorTokens(params.visitorTokens || []);
+    if (cleanTokens.length === 0) {
+      return { ok: false, status: 400, error: "Invalid visitor session identifier." };
+    }
     const resolved = await resolveProjectCode(pgPool, params.codeOrId);
     if (!resolved) {
       return { ok: false, status: 404, error: "Project not found." };
@@ -1138,26 +1188,28 @@ var db = {
       };
     }
     const accessMethod = params.method === "qr" ? "qr" : "nfc";
-    const fp = hashVisitorFingerprint(resolved, params.visitorToken);
+    const perProjectFps = cleanTokens.map((t) => hashVisitorFingerprint(resolved, t));
     const now = Date.now();
     const unlockedAt = new Date(now).toISOString();
     const expiresAt = new Date(now + NFC_UNLOCK_DURATION_MS).toISOString();
-    await pgPool.query(
-      `INSERT INTO nfc_unlocks (project_code, fingerprint_hash, unlocked_at, expires_at, unlock_method)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (project_code, fingerprint_hash)
-       DO UPDATE SET unlocked_at = EXCLUDED.unlocked_at,
-                     expires_at = EXCLUDED.expires_at,
-                     unlock_method = EXCLUDED.unlock_method`,
-      [resolved, fp, unlockedAt, expiresAt, accessMethod]
-    );
+    for (const fp of perProjectFps) {
+      await pgPool.query(
+        `INSERT INTO nfc_unlocks (project_code, fingerprint_hash, unlocked_at, expires_at, unlock_method)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (project_code, fingerprint_hash)
+         DO UPDATE SET unlocked_at = EXCLUDED.unlocked_at,
+                       expires_at = EXCLUDED.expires_at,
+                       unlock_method = EXCLUDED.unlock_method`,
+        [resolved, fp, unlockedAt, expiresAt, accessMethod]
+      );
+    }
     const recentLog = await pgPool.query(
       `SELECT created_at
        FROM booth_access_logs
-       WHERE project_code = $1 AND fingerprint_hash = $2 AND access_method = $3
+       WHERE project_code = $1 AND fingerprint_hash = ANY($2) AND access_method = $3
        ORDER BY id DESC
        LIMIT 1`,
-      [resolved, fp, accessMethod]
+      [resolved, perProjectFps, accessMethod]
     );
     const lastTs = recentLog.rows[0] ? Date.parse(recentLog.rows[0].created_at) : 0;
     const isDuplicateBurst = Number.isFinite(lastTs) && now - lastTs < 15e3;
@@ -1165,7 +1217,7 @@ var db = {
       await pgPool.query(
         `INSERT INTO booth_access_logs (project_code, access_method, fingerprint_hash, created_at)
          VALUES ($1, $2, $3, $4)`,
-        [resolved, accessMethod, fp, unlockedAt]
+        [resolved, accessMethod, perProjectFps[0], unlockedAt]
       );
       if (accessMethod === "qr") {
         await pgPool.query(
@@ -1179,7 +1231,7 @@ var db = {
         );
       }
     }
-    const detail = await this.getPublicProjectDetail(resolved, params.visitorToken);
+    const detail = await this.getPublicProjectDetail(resolved, cleanTokens);
     if (!detail) {
       return { ok: false, status: 500, error: "Failed to load unlocked project." };
     }
@@ -1188,6 +1240,10 @@ var db = {
 
   async createProjectReview(params) {
     const pgPool = await ensureReady();
+    const cleanTokens = normalizeVisitorTokens(params.visitorTokens || []);
+    if (cleanTokens.length === 0) {
+      return { ok: false, status: 400, error: "Invalid visitor session identifier." };
+    }
     const resolved = await resolveProjectCode(pgPool, params.codeOrId);
     if (!resolved) {
       return { ok: false, status: 404, error: "Project not found." };
@@ -1199,31 +1255,34 @@ var db = {
     if (!visibleRes.rows[0]) {
       return { ok: false, status: 404, error: "Project is not publicly visible." };
     }
-    const fp = hashVisitorFingerprint(resolved, params.visitorToken);
+    const perProjectFps = cleanTokens.map((t) => hashVisitorFingerprint(resolved, t));
+    const globalFps = cleanTokens.map((t) => hashGlobalDeviceFingerprint(t));
     const existingRes = await pgPool.query(
-      "SELECT id, comment FROM reviews WHERE project_code = $1 AND fingerprint_hash = $2",
-      [resolved, fp]
+      "SELECT id FROM reviews WHERE project_code = $1 AND fingerprint_hash = ANY($2) LIMIT 1",
+      [resolved, perProjectFps]
     );
-    const existing = existingRes.rows[0];
-    if (existing) {
-      if (!existing.comment.trim() && params.comment.trim()) {
-        await pgPool.query(
-          "UPDATE reviews SET comment = $1, visitor_name = $2 WHERE id = $3",
-          [params.comment, params.visitorName, existing.id]
-        );
-        const updatedDetail = await this.getPublicProjectDetail(resolved, params.visitorToken);
-        if (!updatedDetail) {
-          return { ok: false, status: 500, error: "Failed to reload updated project detail." };
-        }
-        return { ok: true, detail: updatedDetail };
-      }
+    if (existingRes.rows[0]) {
       return {
         ok: false,
         status: 409,
         error: "A rating from this device has already been recorded for this project."
       };
     }
-    const activeUnlock = await getActiveTapUnlock(pgPool, resolved, fp);
+    const ratingLimitMode = await getRatingLimitMode(pgPool);
+    if (ratingLimitMode === "global") {
+      const otherRes = await pgPool.query(
+        "SELECT project_code FROM reviews WHERE device_fingerprint_hash <> '' AND device_fingerprint_hash = ANY($1) LIMIT 1",
+        [globalFps]
+      );
+      if (otherRes.rows[0]) {
+        return {
+          ok: false,
+          status: 409,
+          error: `This device has already submitted its 1 exhibition rating (for ${otherRes.rows[0].project_code}). Only 1 rating per device is allowed.`
+        };
+      }
+    }
+    const activeUnlock = await getActiveTapUnlock(pgPool, resolved, perProjectFps);
     if (!activeUnlock) {
       return {
         ok: false,
@@ -1232,12 +1291,24 @@ var db = {
       };
     }
     const nowIso = new Date().toISOString();
-    await pgPool.query(
-      `INSERT INTO reviews (project_code, visitor_name, rating, comment, fingerprint_hash, is_hidden, created_at)
-       VALUES ($1, $2, $3, $4, $5, 0, $6)`,
-      [resolved, params.visitorName, params.rating, params.comment, fp, nowIso]
-    );
-    const detail = await this.getPublicProjectDetail(resolved, params.visitorToken);
+    try {
+      await pgPool.query(
+        `INSERT INTO reviews (
+          project_code, visitor_name, rating, comment, fingerprint_hash, device_fingerprint_hash, is_hidden, created_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, 0, $7)`,
+        [resolved, params.visitorName, params.rating, params.comment, perProjectFps[0], globalFps[0], nowIso]
+      );
+    } catch (err) {
+      if (err && err.code === "23505") {
+        return {
+          ok: false,
+          status: 409,
+          error: "A rating from this device has already been recorded for this project."
+        };
+      }
+      throw err;
+    }
+    const detail = await this.getPublicProjectDetail(resolved, cleanTokens);
     if (!detail) {
       return { ok: false, status: 500, error: "Failed to reload updated project detail." };
     }
@@ -1316,9 +1387,11 @@ var db = {
       isHidden: Number(r.is_hidden) === 1,
       createdAt: r.created_at
     }));
+    const ratingLimitMode = await getRatingLimitMode(pgPool);
     return {
       projects,
       reviews,
+      ratingLimitMode,
       stats: {
         totalProjects: projects.length,
         visibleProjects: projects.filter((p) => p.isVisible).length,
@@ -1328,6 +1401,17 @@ var db = {
         totalQrScans: projects.reduce((sum, p) => sum + p.qrScanCount, 0)
       }
     };
+  },
+
+  async setAdminRatingLimitMode(mode) {
+    const pgPool = await ensureReady();
+    const normalized = mode === "per_booth" ? "per_booth" : "global";
+    await pgPool.query(
+      `INSERT INTO admin_config (key, value)
+       VALUES ('rating_limit_mode', $1)
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+      [normalized]
+    );
   },
 
   async rotateProjectTapToken(code) {
@@ -1377,6 +1461,64 @@ var db = {
     return (res.rowCount ?? 0) > 0;
   }
 };
+
+var DEVICE_COOKIE_NAME = "sanyo_device_id";
+
+function parseCookieValue(req, name) {
+  const cookieHeader = req.header("cookie");
+  if (!cookieHeader) return null;
+  const parts = cookieHeader.split(";");
+  for (const part of parts) {
+    const eqIdx = part.indexOf("=");
+    if (eqIdx === -1) continue;
+    const k = part.slice(0, eqIdx).trim();
+    if (k === name) {
+      const rawVal = part.slice(eqIdx + 1).trim();
+      try {
+        return decodeURIComponent(rawVal);
+      } catch {
+        return rawVal;
+      }
+    }
+  }
+  return null;
+}
+
+function isValidDeviceToken(value) {
+  if (!value) return false;
+  const trimmed = String(value).trim();
+  return trimmed.length >= 8 && trimmed.length <= 128 && /^[a-zA-Z0-9_-]+$/.test(trimmed);
+}
+
+function resolveVisitorTokens(req, res, bodyToken, issueIfMissing = false) {
+  const cookieToken = parseCookieValue(req, DEVICE_COOKIE_NAME);
+  const headerToken = req.header("x-visitor-token");
+  const payloadToken = typeof bodyToken === "string" ? bodyToken : void 0;
+  const validCookie = isValidDeviceToken(cookieToken) ? cookieToken.trim() : null;
+  const validHeader = isValidDeviceToken(headerToken) ? headerToken.trim() : null;
+  const validPayload = isValidDeviceToken(payloadToken) ? payloadToken.trim() : null;
+  let activeCookie = validCookie;
+  if (!activeCookie && (validHeader || validPayload || issueIfMissing)) {
+    activeCookie = validHeader || validPayload || crypto.randomBytes(16).toString("hex");
+    const isHttps = req.secure || req.header("x-forwarded-proto") === "https";
+    const cookieParts = [
+      `${DEVICE_COOKIE_NAME}=${encodeURIComponent(activeCookie)}`,
+      "Path=/",
+      "HttpOnly",
+      "SameSite=Lax",
+      "Max-Age=31536000"
+    ];
+    if (isHttps) {
+      cookieParts.push("Secure");
+    }
+    res.setHeader("Set-Cookie", cookieParts.join("; "));
+  }
+  const tokens = new Set();
+  if (activeCookie) tokens.add(activeCookie);
+  if (validHeader) tokens.add(validHeader);
+  if (validPayload) tokens.add(validPayload);
+  return Array.from(tokens);
+}
 
 function asyncHandler(fn) {
   return (req, res, next) => {
@@ -1443,8 +1585,8 @@ function createApiApp() {
     "/api/projects/:code",
     asyncHandler(async (req, res) => {
       const code = String(req.params.code ?? "");
-      const visitorToken = req.header("x-visitor-token")?.trim() || null;
-      const detail = await db.getPublicProjectDetail(code, visitorToken);
+      const visitorTokens = resolveVisitorTokens(req, res, void 0, false);
+      const detail = await db.getPublicProjectDetail(code, visitorTokens);
       if (!detail) {
         res.status(404).json({ error: "Project not found." });
         return;
@@ -1458,11 +1600,8 @@ function createApiApp() {
     asyncHandler(async (req, res) => {
       const code = String(req.params.code ?? "");
       const body = req.body ?? {};
-      const visitorToken = (
-        req.header("x-visitor-token") ??
-        (typeof body.visitorToken === "string" ? body.visitorToken : "")
-      ).trim();
-      if (!visitorToken || visitorToken.length < 8 || visitorToken.length > 128) {
+      const visitorTokens = resolveVisitorTokens(req, res, body.visitorToken, true);
+      if (visitorTokens.length === 0) {
         res.status(400).json({ error: "Invalid visitor session identifier." });
         return;
       }
@@ -1475,7 +1614,7 @@ function createApiApp() {
       const result = await db.unlockProjectViaTap({
         codeOrId: code,
         tapToken,
-        visitorToken,
+        visitorTokens,
         method
       });
       if (!result.ok) {
@@ -1491,11 +1630,8 @@ function createApiApp() {
     asyncHandler(async (req, res) => {
       const code = String(req.params.code ?? "");
       const body = req.body ?? {};
-      const visitorToken = (
-        req.header("x-visitor-token") ??
-        (typeof body.visitorToken === "string" ? body.visitorToken : "")
-      ).trim();
-      if (!visitorToken || visitorToken.length < 8 || visitorToken.length > 128) {
+      const visitorTokens = resolveVisitorTokens(req, res, body.visitorToken, true);
+      if (visitorTokens.length === 0) {
         res.status(400).json({ error: "Invalid visitor session identifier." });
         return;
       }
@@ -1520,7 +1656,7 @@ function createApiApp() {
         visitorName,
         rating,
         comment,
-        visitorToken
+        visitorTokens
       });
       if (!result.ok) {
         res.status(result.status).json({ error: result.error });
@@ -1577,6 +1713,20 @@ function createApiApp() {
     "/api/admin/overview",
     requireAdminAuth,
     asyncHandler(async (_req, res) => {
+      res.json(await db.getAdminOverview());
+    })
+  );
+
+  app.patch(
+    "/api/admin/settings",
+    requireAdminAuth,
+    asyncHandler(async (req, res) => {
+      const body = req.body ?? {};
+      if (body.ratingLimitMode !== "global" && body.ratingLimitMode !== "per_booth") {
+        res.status(400).json({ error: "Invalid ratingLimitMode value." });
+        return;
+      }
+      await db.setAdminRatingLimitMode(body.ratingLimitMode);
       res.json(await db.getAdminOverview());
     })
   );

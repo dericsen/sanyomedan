@@ -16,6 +16,7 @@ import {
   Printer,
   Download,
   FileSpreadsheet,
+  Search,
   X,
 } from 'lucide-react';
 import {
@@ -68,6 +69,9 @@ export function AdminPage() {
   const [downloadingQr, setDownloadingQr] = useState<boolean>(false);
   const [selectedQrCodes, setSelectedQrCodes] = useState<string[]>([]);
   const [qrSearch, setQrSearch] = useState<string>('');
+  const [projectSearch, setProjectSearch] = useState<string>('');
+  const [reviewSearch, setReviewSearch] = useState<string>('');
+  const [reviewProjectFilter, setReviewProjectFilter] = useState<string>('ALL');
   const [savingSetting, setSavingSetting] = useState<boolean>(false);
   const [confirmResetReviews, setConfirmResetReviews] = useState<boolean>(false);
   const [resettingReviews, setResettingReviews] = useState<boolean>(false);
@@ -584,9 +588,57 @@ export function AdminPage() {
           </div>
 
           {activeTab === 'projects' ? (
-            <>
+            (() => {
+              const pQuery = projectSearch.trim().toLowerCase();
+              const filteredProjects = pQuery
+                ? overview.projects.filter((p) =>
+                    `${p.projectCode} ${p.title} ${p.picName} ${p.nimPic} ${p.nimMember1 ?? ''} ${p.nimMember2 ?? ''} ${p.category}`
+                      .toLowerCase()
+                      .includes(pQuery)
+                  )
+                : overview.projects;
+
+              return (
+            <div className="space-y-4">
+              <div className="expo-panel rounded-sm p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="relative flex-1 sm:max-w-md">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-500"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={projectSearch}
+                    onChange={(e) => setProjectSearch(e.target.value)}
+                    placeholder="Search projects by code, title, PIC, NIM, or category..."
+                    aria-label="Search admin projects"
+                    className="w-full rounded-sm border border-white/15 bg-[#0E0E11] pl-9 pr-3.5 py-2 text-xs text-white placeholder:text-neutral-500 focus:border-white focus:outline-none"
+                  />
+                </div>
+                <div className="flex items-center gap-3 text-xs font-mono-tabular text-neutral-400">
+                  <span>
+                    Showing {filteredProjects.length} of {overview.projects.length} projects
+                  </span>
+                  {pQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setProjectSearch('')}
+                      className="text-[#FF3B1D] hover:text-white cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {filteredProjects.length === 0 ? (
+                <div className="expo-panel rounded-sm p-8 text-center text-sm text-neutral-400">
+                  No projects match &ldquo;{projectSearch}&rdquo;.
+                </div>
+              ) : (
+                <>
               <div className="md:hidden space-y-3">
-                {overview.projects.map((p) => (
+                {filteredProjects.map((p) => (
                   <div key={p.projectCode} className="expo-panel rounded-sm p-4 space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -658,7 +710,7 @@ export function AdminPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/10">
-                  {overview.projects.map((p) => (
+                  {filteredProjects.map((p) => (
                     <tr key={p.projectCode} className="hover:bg-white/[0.02]">
                       <td className="px-4 py-3.5 font-mono-tabular text-[#FF3B1D]">
                         <Link to={`/project/${p.projectCode}`} className="hover:underline">
@@ -716,7 +768,11 @@ export function AdminPage() {
                 </tbody>
               </table>
             </div>
-            </>
+                </>
+              )}
+            </div>
+              );
+            })()
           ) : activeTab === 'nfc' ? (
             (() => {
               const selectedSet = new Set(selectedQrCodes);
@@ -798,14 +854,20 @@ export function AdminPage() {
               {/* Multi-Select QR Download & Print Toolbar */}
               <div className="expo-panel rounded-sm p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
-                  <input
-                    type="search"
-                    value={qrSearch}
-                    onChange={(e) => setQrSearch(e.target.value)}
-                    placeholder="Filter booths by code, title, or PIC..."
-                    aria-label="Filter booths for QR download"
-                    className="w-full sm:w-64 rounded-sm border border-white/15 bg-[#0E0E11] px-3 py-2 text-xs text-white placeholder:text-neutral-500 focus:border-white focus:outline-none"
-                  />
+                  <div className="relative w-full sm:w-64">
+                    <Search
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-500"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="search"
+                      value={qrSearch}
+                      onChange={(e) => setQrSearch(e.target.value)}
+                      placeholder="Filter booths by code, title, or PIC..."
+                      aria-label="Filter booths for QR download"
+                      className="w-full rounded-sm border border-white/15 bg-[#0E0E11] pl-9 pr-3 py-2 text-xs text-white placeholder:text-neutral-500 focus:border-white focus:outline-none"
+                    />
+                  </div>
 
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="font-mono-tabular text-neutral-300">
@@ -1173,6 +1235,18 @@ export function AdminPage() {
               const excelProjectSheetCount = includeEmptyExcelSheets
                 ? overview.projects.length
                 : overview.projects.filter((p) => reviewedCodeSet.has(p.projectCode)).length;
+              const rQuery = reviewSearch.trim().toLowerCase();
+              const filteredReviews = overview.reviews.filter((rev) => {
+                if (reviewProjectFilter !== 'ALL' && rev.projectCode !== reviewProjectFilter) {
+                  return false;
+                }
+                if (rQuery) {
+                  const hay = `${rev.projectCode} ${rev.projectTitle} ${rev.visitorName} ${rev.comment} ${rev.rating}`
+                    .toLowerCase();
+                  if (!hay.includes(rQuery)) return false;
+                }
+                return true;
+              });
 
               return (
             <div className="space-y-4">
@@ -1254,12 +1328,70 @@ export function AdminPage() {
                 </div>
               </div>
 
+              <div className="expo-panel rounded-sm p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
+                  <div className="relative flex-1 sm:max-w-md">
+                    <Search
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-500"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="search"
+                      value={reviewSearch}
+                      onChange={(e) => setReviewSearch(e.target.value)}
+                      placeholder="Search reviews by project, visitor name, or comment..."
+                      aria-label="Search visitor reviews"
+                      className="w-full rounded-sm border border-white/15 bg-[#0E0E11] pl-9 pr-3.5 py-2 text-xs text-white placeholder:text-neutral-500 focus:border-white focus:outline-none"
+                    />
+                  </div>
+
+                  <select
+                    value={reviewProjectFilter}
+                    onChange={(e) => setReviewProjectFilter(e.target.value)}
+                    aria-label="Filter reviews by project"
+                    className="rounded-sm border border-white/15 bg-[#0E0E11] px-3 py-2 text-xs text-white focus:border-white focus:outline-none sm:max-w-xs"
+                  >
+                    <option value="ALL">All Projects ({overview.reviews.length})</option>
+                    {overview.projects.map((p) => {
+                      const count = overview.reviews.filter((r) => r.projectCode === p.projectCode).length;
+                      return (
+                        <option key={p.projectCode} value={p.projectCode}>
+                          {p.projectCode} · {p.title} ({count})
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-3 text-xs font-mono-tabular text-neutral-400">
+                  <span>
+                    Showing {filteredReviews.length} of {overview.reviews.length} reviews
+                  </span>
+                  {(rQuery || reviewProjectFilter !== 'ALL') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReviewSearch('');
+                        setReviewProjectFilter('ALL');
+                      }}
+                      className="text-[#FF3B1D] hover:text-white cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </div>
+
               {overview.reviews.length === 0 ? (
                 <div className="expo-panel rounded-sm p-8 text-center text-sm text-neutral-400">
                   No visitor ratings or feedback have been submitted yet.
                 </div>
+              ) : filteredReviews.length === 0 ? (
+                <div className="expo-panel rounded-sm p-8 text-center text-sm text-neutral-400">
+                  No reviews match your current search or project filter.
+                </div>
               ) : (
-                overview.reviews.map((rev) => (
+                filteredReviews.map((rev) => (
                   <div
                     key={rev.id}
                     className="expo-panel rounded-sm p-5 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"

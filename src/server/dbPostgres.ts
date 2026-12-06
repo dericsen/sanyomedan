@@ -108,6 +108,12 @@ async function ensureReady(): Promise<PoolInstance> {
         ALTER TABLE reviews
           ADD COLUMN IF NOT EXISTS device_fingerprint_hash TEXT NOT NULL DEFAULT '';
 
+        ALTER TABLE reviews
+          ADD COLUMN IF NOT EXISTS ip_address TEXT NOT NULL DEFAULT '';
+
+        ALTER TABLE reviews
+          ADD COLUMN IF NOT EXISTS user_agent TEXT NOT NULL DEFAULT '';
+
         CREATE UNIQUE INDEX IF NOT EXISTS idx_reviews_unique_visitor
           ON reviews(project_code, fingerprint_hash);
 
@@ -133,6 +139,12 @@ async function ensureReady(): Promise<PoolInstance> {
           fingerprint_hash TEXT NOT NULL,
           created_at TEXT NOT NULL
         );
+
+        ALTER TABLE booth_access_logs
+          ADD COLUMN IF NOT EXISTS ip_address TEXT NOT NULL DEFAULT '';
+
+        ALTER TABLE booth_access_logs
+          ADD COLUMN IF NOT EXISTS user_agent TEXT NOT NULL DEFAULT '';
 
         CREATE INDEX IF NOT EXISTS idx_booth_access_logs_lookup
           ON booth_access_logs(project_code, fingerprint_hash, access_method);
@@ -441,9 +453,16 @@ export const postgresBackend: ExhibitionDbBackend = {
 
     if (!isDuplicateBurst) {
       await pgPool.query(
-        `INSERT INTO booth_access_logs (project_code, access_method, fingerprint_hash, created_at)
-         VALUES ($1, $2, $3, $4)`,
-        [resolved, accessMethod, perProjectFps[0], unlockedAt]
+        `INSERT INTO booth_access_logs (project_code, access_method, fingerprint_hash, ip_address, user_agent, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [
+          resolved,
+          accessMethod,
+          perProjectFps[0],
+          params.ipAddress ?? '',
+          params.userAgent ?? '',
+          unlockedAt,
+        ]
       );
       if (accessMethod === 'qr') {
         await pgPool.query(
@@ -528,9 +547,19 @@ export const postgresBackend: ExhibitionDbBackend = {
     try {
       await pgPool.query(
         `INSERT INTO reviews (
-          project_code, visitor_name, rating, comment, fingerprint_hash, device_fingerprint_hash, is_hidden, created_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, 0, $7)`,
-        [resolved, params.visitorName, params.rating, params.comment, perProjectFps[0], globalFps[0], nowIso]
+          project_code, visitor_name, rating, comment, fingerprint_hash, device_fingerprint_hash, ip_address, user_agent, is_hidden, created_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0, $9)`,
+        [
+          resolved,
+          params.visitorName,
+          params.rating,
+          params.comment,
+          perProjectFps[0],
+          globalFps[0],
+          params.ipAddress ?? '',
+          params.userAgent ?? '',
+          nowIso,
+        ]
       );
     } catch (err) {
       const pgCode = (err as { code?: string } | null)?.code;
@@ -613,7 +642,7 @@ export const postgresBackend: ExhibitionDbBackend = {
     }
 
     const revRes = await pgPool.query<ReviewRowDb>(
-      `SELECT id, project_code, visitor_name, rating, comment, is_hidden, created_at
+      `SELECT id, project_code, visitor_name, rating, comment, is_hidden, created_at, device_fingerprint_hash, ip_address, user_agent
        FROM reviews
        ORDER BY id DESC`
     );
@@ -627,6 +656,9 @@ export const postgresBackend: ExhibitionDbBackend = {
       comment: r.comment,
       isHidden: Number(r.is_hidden) === 1,
       createdAt: r.created_at,
+      ipAddress: r.ip_address ?? '',
+      userAgent: r.user_agent ?? '',
+      deviceHash: r.device_fingerprint_hash ? r.device_fingerprint_hash.slice(0, 12) : '',
     }));
 
     const ratingLimitMode = await getRatingLimitMode(pgPool);

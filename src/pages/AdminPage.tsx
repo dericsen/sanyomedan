@@ -1241,7 +1241,7 @@ export function AdminPage() {
                   return false;
                 }
                 if (rQuery) {
-                  const hay = `${rev.projectCode} ${rev.projectTitle} ${rev.visitorName} ${rev.comment} ${rev.rating}`
+                  const hay = `${rev.projectCode} ${rev.projectTitle} ${rev.visitorName} ${rev.comment} ${rev.rating} ${rev.ipAddress ?? ''} ${rev.deviceHash ?? ''} ${rev.userAgent ?? ''}`
                     .toLowerCase();
                   if (!hay.includes(rQuery)) return false;
                 }
@@ -1339,7 +1339,7 @@ export function AdminPage() {
                       type="search"
                       value={reviewSearch}
                       onChange={(e) => setReviewSearch(e.target.value)}
-                      placeholder="Search reviews by project, visitor name, or comment..."
+                      placeholder="Search by project, visitor name, comment, IP, or device ID..."
                       aria-label="Search visitor reviews"
                       className="w-full rounded-sm border border-white/15 bg-[#0E0E11] pl-9 pr-3.5 py-2 text-xs text-white placeholder:text-neutral-500 focus:border-white focus:outline-none"
                     />
@@ -1417,6 +1417,29 @@ export function AdminPage() {
                       <p className="text-xs font-mono-tabular text-neutral-500">
                         {new Date(rev.createdAt).toLocaleString()}
                       </p>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] font-mono-tabular text-neutral-400">
+                        <span>
+                          IP:{' '}
+                          <span className={rev.ipAddress ? 'text-neutral-200 select-all' : 'text-neutral-500'}>
+                            {rev.ipAddress || 'Not recorded (before IP logging)'}
+                          </span>
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          Device ID:{' '}
+                          <span className="text-neutral-200 select-all">
+                            {rev.deviceHash || '—'}
+                          </span>
+                        </span>
+                        {rev.userAgent && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="truncate max-w-md" title={rev.userAgent}>
+                              Agent: <span className="text-neutral-300">{rev.userAgent}</span>
+                            </span>
+                          </>
+                        )}
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">

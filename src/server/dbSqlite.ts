@@ -129,7 +129,24 @@ const reviewColumns = db
 if (!reviewColumns.some((col) => col.name === 'device_fingerprint_hash')) {
   db.exec("ALTER TABLE reviews ADD COLUMN device_fingerprint_hash TEXT NOT NULL DEFAULT ''");
 }
+if (!reviewColumns.some((col) => col.name === 'ip_address')) {
+  db.exec("ALTER TABLE reviews ADD COLUMN ip_address TEXT NOT NULL DEFAULT ''");
+}
+if (!reviewColumns.some((col) => col.name === 'user_agent')) {
+  db.exec("ALTER TABLE reviews ADD COLUMN user_agent TEXT NOT NULL DEFAULT ''");
+}
 db.exec('CREATE INDEX IF NOT EXISTS idx_reviews_device_fp ON reviews(device_fingerprint_hash)');
+
+const accessLogColumns = db
+  .prepare('PRAGMA table_info(booth_access_logs)')
+  .all() as unknown as { name: string }[];
+
+if (!accessLogColumns.some((col) => col.name === 'ip_address')) {
+  db.exec("ALTER TABLE booth_access_logs ADD COLUMN ip_address TEXT NOT NULL DEFAULT ''");
+}
+if (!accessLogColumns.some((col) => col.name === 'user_agent')) {
+  db.exec("ALTER TABLE booth_access_logs ADD COLUMN user_agent TEXT NOT NULL DEFAULT ''");
+}
 
 const insertProjectStmt = db.prepare(`
   INSERT OR IGNORE INTO projects (
@@ -432,9 +449,16 @@ export const sqliteBackend: ExhibitionDbBackend = {
 
     if (!isDuplicateBurst) {
       db.prepare(
-        `INSERT INTO booth_access_logs (project_code, access_method, fingerprint_hash, created_at)
-         VALUES (?, ?, ?, ?)`
-      ).run(resolved, accessMethod, perProjectFps[0], unlockedAt);
+        `INSERT INTO booth_access_logs (project_code, access_method, fingerprint_hash, ip_address, user_agent, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      ).run(
+        resolved,
+        accessMethod,
+        perProjectFps[0],
+        params.ipAddress ?? '',
+        params.userAgent ?? '',
+        unlockedAt
+      );
 
       if (accessMethod === 'qr') {
         db.prepare(
@@ -520,9 +544,19 @@ export const sqliteBackend: ExhibitionDbBackend = {
     try {
       db.prepare(
         `INSERT INTO reviews (
-          project_code, visitor_name, rating, comment, fingerprint_hash, device_fingerprint_hash, is_hidden, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 0, ?)`
-      ).run(resolved, params.visitorName, params.rating, params.comment, perProjectFps[0], globalFps[0], nowIso);
+          project_code, visitor_name, rating, comment, fingerprint_hash, device_fingerprint_hash, ip_address, user_agent, is_hidden, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`
+      ).run(
+        resolved,
+        params.visitorName,
+        params.rating,
+        params.comment,
+        perProjectFps[0],
+        globalFps[0],
+        params.ipAddress ?? '',
+        params.userAgent ?? '',
+        nowIso
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       if (msg.includes('UNIQUE') || msg.includes('CONSTRAINT')) {
@@ -601,7 +635,7 @@ export const sqliteBackend: ExhibitionDbBackend = {
 
     const allReviewRows = db
       .prepare(
-        `SELECT id, project_code, visitor_name, rating, comment, is_hidden, created_at
+        `SELECT id, project_code, visitor_name, rating, comment, is_hidden, created_at, device_fingerprint_hash, ip_address, user_agent
          FROM reviews
          ORDER BY id DESC`
       )
@@ -616,6 +650,9 @@ export const sqliteBackend: ExhibitionDbBackend = {
       comment: r.comment,
       isHidden: r.is_hidden === 1,
       createdAt: r.created_at,
+      ipAddress: r.ip_address ?? '',
+      userAgent: r.user_agent ?? '',
+      deviceHash: r.device_fingerprint_hash ? r.device_fingerprint_hash.slice(0, 12) : '',
     }));
 
     const ratingLimitMode = getRatingLimitMode();

@@ -166,11 +166,14 @@ export function buildReviewsWorkbook(
       'Feedback / Comment',
       'Visibility',
       'Submitted At',
+      'IP Address',
+      'Device ID',
+      'User Agent',
     ],
   ];
 
   if (overview.reviews.length === 0) {
-    allReviewRows.push(['-', '-', '-', 'No visitor reviews recorded yet', '-', '-', '-', '-', '-']);
+    allReviewRows.push(['-', '-', '-', 'No visitor reviews recorded yet', '-', '-', '-', '-', '-', '-', '-', '-']);
   } else {
     overview.reviews.forEach((rev, index) => {
       allReviewRows.push([
@@ -183,6 +186,9 @@ export function buildReviewsWorkbook(
         rev.comment || '(Star rating without comment)',
         rev.isHidden ? 'Hidden' : 'Public',
         formatDateTime(rev.createdAt),
+        rev.ipAddress || 'Not recorded (legacy)',
+        rev.deviceHash || '-',
+        rev.userAgent || '-',
       ]);
     });
   }
@@ -198,6 +204,9 @@ export function buildReviewsWorkbook(
     { wch: 52 },
     { wch: 11 },
     { wch: 22 },
+    { wch: 24 },
+    { wch: 15 },
+    { wch: 42 },
   ];
   XLSX.utils.book_append_sheet(workbook, allReviewsSheet, allReviewsName);
 
@@ -220,11 +229,22 @@ export function buildReviewsWorkbook(
         project.qrScanCount,
       ],
       [],
-      ['No', 'Review ID', 'Visitor Name', 'Rating (1-5)', 'Feedback / Comment', 'Visibility', 'Submitted At'],
+      [
+        'No',
+        'Review ID',
+        'Visitor Name',
+        'Rating (1-5)',
+        'Feedback / Comment',
+        'Visibility',
+        'Submitted At',
+        'IP Address',
+        'Device ID',
+        'User Agent',
+      ],
     ];
 
     if (projectReviews.length === 0) {
-      rows.push(['-', '-', 'No visitor reviews yet', '-', '-', '-', '-']);
+      rows.push(['-', '-', 'No visitor reviews yet', '-', '-', '-', '-', '-', '-', '-']);
     } else {
       projectReviews.forEach((rev, index) => {
         rows.push([
@@ -235,6 +255,9 @@ export function buildReviewsWorkbook(
           rev.comment || '(Star rating without comment)',
           rev.isHidden ? 'Hidden' : 'Public',
           formatDateTime(rev.createdAt),
+          rev.ipAddress || 'Not recorded (legacy)',
+          rev.deviceHash || '-',
+          rev.userAgent || '-',
         ]);
       });
     }
@@ -248,6 +271,9 @@ export function buildReviewsWorkbook(
       { wch: 52 },
       { wch: 12 },
       { wch: 22 },
+      { wch: 24 },
+      { wch: 15 },
+      { wch: 42 },
     ];
     XLSX.utils.book_append_sheet(workbook, projectSheet, sheetName);
   }

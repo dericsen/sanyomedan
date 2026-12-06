@@ -44,6 +44,9 @@ export interface ReviewRowDb {
   comment: string;
   is_hidden: number;
   created_at: string;
+  device_fingerprint_hash?: string;
+  ip_address?: string;
+  user_agent?: string;
 }
 
 export interface ExhibitionDbBackend {
@@ -57,6 +60,8 @@ export interface ExhibitionDbBackend {
     tapToken: string;
     visitorTokens: string[];
     method?: BoothAccessMethod;
+    ipAddress?: string;
+    userAgent?: string;
   }): Promise<
     | { ok: true; detail: ProjectDetailResponse }
     | { ok: false; status: number; error: string }
@@ -67,6 +72,8 @@ export interface ExhibitionDbBackend {
     rating: number;
     comment: string;
     visitorTokens: string[];
+    ipAddress?: string;
+    userAgent?: string;
   }): Promise<
     | { ok: true; detail: ProjectDetailResponse }
     | { ok: false; status: number; error: string }

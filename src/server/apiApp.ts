@@ -86,6 +86,55 @@ function resolveVisitorTokens(
   return Array.from(tokens);
 }
 
+function sanitizeClientIp(raw: string | null | undefined): string {
+  if (!raw) return '';
+  let candidate = raw.split(',')[0]?.trim() ?? '';
+  if (!candidate) return '';
+  if (candidate.startsWith('::ffff:')) {
+    candidate = candidate.slice(7);
+  }
+  if (candidate.startsWith('[')) {
+    const closeIdx = candidate.indexOf(']');
+    if (closeIdx > 1) {
+      candidate = candidate.slice(1, closeIdx);
+    }
+  } else if (/^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(candidate)) {
+    candidate = candidate.split(':')[0] ?? candidate;
+  }
+  const cleaned = candidate.replace(/[^a-fA-F0-9:.]/g, '').slice(0, 64);
+  return /^[a-fA-F0-9:.]{3,64}$/.test(cleaned) ? cleaned : '';
+}
+
+function sanitizeUserAgent(raw: string | null | undefined): string {
+  if (!raw) return '';
+  return raw
+    .replace(/[\r\n\t\x00-\x1f\x7f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 256);
+}
+
+function extractClientMetadata(req: Request): { ipAddress: string; userAgent: string } {
+  const ipCandidates = [
+    req.header('x-vercel-forwarded-for'),
+    req.header('x-real-ip'),
+    req.header('cf-connecting-ip'),
+    req.header('x-forwarded-for'),
+    req.ip,
+    req.socket?.remoteAddress,
+  ];
+  let ipAddress = '';
+  for (const candidate of ipCandidates) {
+    const parsed = sanitizeClientIp(candidate);
+    if (parsed) {
+      ipAddress = parsed;
+      break;
+    }
+  }
+  const userAgent = sanitizeUserAgent(req.header('user-agent'));
+  return { ipAddress, userAgent };
+}
+
 function asyncHandler(
   fn: (req: Request, res: Response, next: NextFunction) => Promise<void>
 ) {
@@ -186,12 +235,15 @@ export function createApiApp(): express.Express {
       }
 
       const method = body.method === 'qr' ? 'qr' : 'nfc';
+      const { ipAddress, userAgent } = extractClientMetadata(req);
 
       const result = await unlockProjectViaTap({
         codeOrId: code,
         tapToken,
         visitorTokens,
         method,
+        ipAddress,
+        userAgent,
       });
 
       if (!result.ok) {
@@ -239,12 +291,16 @@ export function createApiApp(): express.Express {
         return;
       }
 
+      const { ipAddress, userAgent } = extractClientMetadata(req);
+
       const result = await createProjectReview({
         codeOrId: code,
         visitorName,
         rating,
         comment,
         visitorTokens,
+        ipAddress,
+        userAgent,
       });
 
       if (!result.ok) {

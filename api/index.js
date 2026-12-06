@@ -1064,6 +1064,12 @@ async function ensureReady() {
         ALTER TABLE reviews
           ADD COLUMN IF NOT EXISTS device_fingerprint_hash TEXT NOT NULL DEFAULT '';
 
+        ALTER TABLE reviews
+          ADD COLUMN IF NOT EXISTS ip_address TEXT NOT NULL DEFAULT '';
+
+        ALTER TABLE reviews
+          ADD COLUMN IF NOT EXISTS user_agent TEXT NOT NULL DEFAULT '';
+
         CREATE UNIQUE INDEX IF NOT EXISTS idx_reviews_unique_visitor
           ON reviews(project_code, fingerprint_hash);
 
@@ -1089,6 +1095,12 @@ async function ensureReady() {
           fingerprint_hash TEXT NOT NULL,
           created_at TEXT NOT NULL
         );
+
+        ALTER TABLE booth_access_logs
+          ADD COLUMN IF NOT EXISTS ip_address TEXT NOT NULL DEFAULT '';
+
+        ALTER TABLE booth_access_logs
+          ADD COLUMN IF NOT EXISTS user_agent TEXT NOT NULL DEFAULT '';
 
         CREATE INDEX IF NOT EXISTS idx_booth_access_logs_lookup
           ON booth_access_logs(project_code, fingerprint_hash, access_method);
@@ -1369,9 +1381,16 @@ var db = {
     const isDuplicateBurst = Number.isFinite(lastTs) && now - lastTs < 15e3;
     if (!isDuplicateBurst) {
       await pgPool.query(
-        `INSERT INTO booth_access_logs (project_code, access_method, fingerprint_hash, created_at)
-         VALUES ($1, $2, $3, $4)`,
-        [resolved, accessMethod, perProjectFps[0], unlockedAt]
+        `INSERT INTO booth_access_logs (project_code, access_method, fingerprint_hash, ip_address, user_agent, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [
+          resolved,
+          accessMethod,
+          perProjectFps[0],
+          params.ipAddress ?? "",
+          params.userAgent ?? "",
+          unlockedAt
+        ]
       );
       if (accessMethod === "qr") {
         await pgPool.query(
@@ -1448,9 +1467,19 @@ var db = {
     try {
       await pgPool.query(
         `INSERT INTO reviews (
-          project_code, visitor_name, rating, comment, fingerprint_hash, device_fingerprint_hash, is_hidden, created_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, 0, $7)`,
-        [resolved, params.visitorName, params.rating, params.comment, perProjectFps[0], globalFps[0], nowIso]
+          project_code, visitor_name, rating, comment, fingerprint_hash, device_fingerprint_hash, ip_address, user_agent, is_hidden, created_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0, $9)`,
+        [
+          resolved,
+          params.visitorName,
+          params.rating,
+          params.comment,
+          perProjectFps[0],
+          globalFps[0],
+          params.ipAddress ?? "",
+          params.userAgent ?? "",
+          nowIso
+        ]
       );
     } catch (err) {
       if (err && err.code === "23505") {
@@ -1527,7 +1556,7 @@ var db = {
       titleByCode.set(p.projectCode, p.title);
     }
     const revRes = await pgPool.query(
-      `SELECT id, project_code, visitor_name, rating, comment, is_hidden, created_at
+      `SELECT id, project_code, visitor_name, rating, comment, is_hidden, created_at, device_fingerprint_hash, ip_address, user_agent
        FROM reviews
        ORDER BY id DESC`
     );
@@ -1539,7 +1568,10 @@ var db = {
       rating: Number(r.rating),
       comment: r.comment,
       isHidden: Number(r.is_hidden) === 1,
-      createdAt: r.created_at
+      createdAt: r.created_at,
+      ipAddress: r.ip_address ?? "",
+      userAgent: r.user_agent ?? "",
+      deviceHash: r.device_fingerprint_hash ? r.device_fingerprint_hash.slice(0, 12) : ""
     }));
     const ratingLimitMode = await getRatingLimitMode(pgPool);
     return {
@@ -1680,6 +1712,55 @@ function resolveVisitorTokens(req, res, bodyToken, issueIfMissing = false) {
   return Array.from(tokens);
 }
 
+function sanitizeClientIp(raw) {
+  if (!raw) return "";
+  let candidate = String(raw).split(",")[0]?.trim() ?? "";
+  if (!candidate) return "";
+  if (candidate.startsWith("::ffff:")) {
+    candidate = candidate.slice(7);
+  }
+  if (candidate.startsWith("[")) {
+    const closeIdx = candidate.indexOf("]");
+    if (closeIdx > 1) {
+      candidate = candidate.slice(1, closeIdx);
+    }
+  } else if (/^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(candidate)) {
+    candidate = candidate.split(":")[0] ?? candidate;
+  }
+  const cleaned = candidate.replace(/[^a-fA-F0-9:.]/g, "").slice(0, 64);
+  return /^[a-fA-F0-9:.]{3,64}$/.test(cleaned) ? cleaned : "";
+}
+
+function sanitizeUserAgent(raw) {
+  if (!raw) return "";
+  return String(raw)
+    .replace(/[\r\n\t\x00-\x1f\x7f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 256);
+}
+
+function extractClientMetadata(req) {
+  const ipCandidates = [
+    req.header("x-vercel-forwarded-for"),
+    req.header("x-real-ip"),
+    req.header("cf-connecting-ip"),
+    req.header("x-forwarded-for"),
+    req.ip,
+    req.socket?.remoteAddress
+  ];
+  let ipAddress = "";
+  for (const candidate of ipCandidates) {
+    const parsed = sanitizeClientIp(candidate);
+    if (parsed) {
+      ipAddress = parsed;
+      break;
+    }
+  }
+  const userAgent = sanitizeUserAgent(req.header("user-agent"));
+  return { ipAddress, userAgent };
+}
+
 function asyncHandler(fn) {
   return (req, res, next) => {
     Promise.resolve(fn(req, res, next)).catch(next);
@@ -1771,11 +1852,14 @@ function createApiApp() {
         return;
       }
       const method = body.method === "qr" ? "qr" : "nfc";
+      const { ipAddress, userAgent } = extractClientMetadata(req);
       const result = await db.unlockProjectViaTap({
         codeOrId: code,
         tapToken,
         visitorTokens,
-        method
+        method,
+        ipAddress,
+        userAgent
       });
       if (!result.ok) {
         res.status(result.status).json({ error: result.error });
@@ -1811,12 +1895,15 @@ function createApiApp() {
         res.status(400).json({ error: "Feedback must be 1500 characters or fewer." });
         return;
       }
+      const { ipAddress, userAgent } = extractClientMetadata(req);
       const result = await db.createProjectReview({
         codeOrId: code,
         visitorName,
         rating,
         comment,
-        visitorTokens
+        visitorTokens,
+        ipAddress,
+        userAgent
       });
       if (!result.ok) {
         res.status(result.status).json({ error: result.error });

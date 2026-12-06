@@ -79,9 +79,15 @@ export interface AdminProjectItem extends ProjectWithRatings {
   qrScanCount: number;
 }
 
+export interface AdminReviewItem extends ReviewItem {
+  ipAddress?: string;
+  userAgent?: string;
+  deviceHash?: string;
+}
+
 export interface AdminOverviewResponse {
   projects: AdminProjectItem[];
-  reviews: (ReviewItem & { projectTitle: string })[];
+  reviews: (AdminReviewItem & { projectTitle: string })[];
   ratingLimitMode: RatingLimitMode;
   stats: {
     totalProjects: number;

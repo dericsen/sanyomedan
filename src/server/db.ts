@@ -51,6 +51,8 @@ export async function unlockProjectViaTap(params: {
   tapToken: string;
   visitorTokens: string[];
   method?: BoothAccessMethod;
+  ipAddress?: string;
+  userAgent?: string;
 }) {
   return (await getBackend()).unlockProjectViaTap(params);
 }
@@ -61,6 +63,8 @@ export async function createProjectReview(params: {
   rating: number;
   comment: string;
   visitorTokens: string[];
+  ipAddress?: string;
+  userAgent?: string;
 }) {
   return (await getBackend()).createProjectReview(params);
 }

@@ -15,6 +15,7 @@ import {
   QrCode,
   Printer,
   Download,
+  FileSpreadsheet,
   X,
 } from 'lucide-react';
 import {
@@ -35,6 +36,7 @@ import {
   downloadSelectedBoothQrZip,
   generateQrDataUrl,
 } from '../components/QrCodePreview.tsx';
+import { downloadReviewsExcel } from '../lib/exportReviewsExcel.ts';
 import type {
   AdminOverviewResponse,
   AdminProjectItem,
@@ -69,6 +71,7 @@ export function AdminPage() {
   const [savingSetting, setSavingSetting] = useState<boolean>(false);
   const [confirmResetReviews, setConfirmResetReviews] = useState<boolean>(false);
   const [resettingReviews, setResettingReviews] = useState<boolean>(false);
+  const [includeEmptyExcelSheets, setIncludeEmptyExcelSheets] = useState<boolean>(false);
   const [printItems, setPrintItems] = useState<
     { project: AdminProjectItem; qrUrl: string; qrDataUrl: string }[]
   >([]);
@@ -1165,50 +1168,90 @@ export function AdminPage() {
               );
             })()
           ) : (
+            (() => {
+              const reviewedCodeSet = new Set(overview.reviews.map((r) => r.projectCode));
+              const excelProjectSheetCount = includeEmptyExcelSheets
+                ? overview.projects.length
+                : overview.projects.filter((p) => reviewedCodeSet.has(p.projectCode)).length;
+
+              return (
             <div className="space-y-4">
-              <div className="expo-panel rounded-sm p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="expo-panel rounded-sm p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-neutral-200">
                     Visitor Ratings &amp; Feedback Log ({overview.reviews.length})
                   </p>
                   <p className="text-xs text-neutral-400">
-                    Moderate individual feedback or reset all exhibition ratings cleanly before a new session.
+                    Export an Excel (.xlsx) workbook with Summary, All Reviews, and separate sheets per project ({excelProjectSheetCount} project {excelProjectSheetCount === 1 ? 'sheet' : 'sheets'}).
                   </p>
                 </div>
-                {overview.reviews.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {confirmResetReviews ? (
-                      <>
+
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <label className="inline-flex items-center gap-2 px-3 py-1.5 min-h-[38px] rounded-sm border border-white/10 bg-[#0E0E11] text-xs text-neutral-300 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={includeEmptyExcelSheets}
+                      onChange={(e) => setIncludeEmptyExcelSheets(e.target.checked)}
+                      className="h-3.5 w-3.5 accent-[#FF3B1D] rounded-sm cursor-pointer"
+                    />
+                    Include empty projects
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActionError(null);
+                      try {
+                        downloadReviewsExcel(overview, {
+                          includeEmptyProjects: includeEmptyExcelSheets,
+                        });
+                      } catch (err) {
+                        setActionError(
+                          err instanceof Error ? err.message : 'Failed to generate Excel file.'
+                        );
+                      }
+                    }}
+                    className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm bg-[#F4F4F0] text-[#0B0B0D] text-xs font-semibold hover:bg-white transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5 text-[#0B0B0D]" aria-hidden="true" />
+                    Download Excel ({excelProjectSheetCount} {excelProjectSheetCount === 1 ? 'Sheet' : 'Sheets'})
+                  </button>
+
+                  {overview.reviews.length > 0 && (
+                    <>
+                      {confirmResetReviews ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={resettingReviews}
+                            onClick={() => void handleResetAllReviews()}
+                            className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm bg-rose-600 text-white text-xs font-semibold hover:bg-rose-500 disabled:opacity-50 cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            {resettingReviews ? 'Resetting...' : 'Confirm Reset All Ratings'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={resettingReviews}
+                            onClick={() => setConfirmResetReviews(false)}
+                            className="min-h-[38px] px-3 py-1.5 rounded-sm border border-white/15 bg-[#0E0E11] text-xs font-semibold text-neutral-300 hover:text-white cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
                         <button
                           type="button"
-                          disabled={resettingReviews}
-                          onClick={() => void handleResetAllReviews()}
-                          className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm bg-rose-600 text-white text-xs font-semibold hover:bg-rose-500 disabled:opacity-50 cursor-pointer"
+                          onClick={() => setConfirmResetReviews(true)}
+                          className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm border border-rose-500/40 bg-rose-500/10 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          {resettingReviews ? 'Resetting...' : 'Confirm Reset All Ratings'}
+                          Reset All Ratings
                         </button>
-                        <button
-                          type="button"
-                          disabled={resettingReviews}
-                          onClick={() => setConfirmResetReviews(false)}
-                          className="min-h-[38px] px-3 py-1.5 rounded-sm border border-white/15 bg-[#0E0E11] text-xs font-semibold text-neutral-300 hover:text-white cursor-pointer"
-                        >
-                          Cancel
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmResetReviews(true)}
-                        className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm border border-rose-500/40 bg-rose-500/10 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Reset All Ratings
-                      </button>
-                    )}
-                  </div>
-                )}
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
 
               {overview.reviews.length === 0 ? (
@@ -1287,6 +1330,8 @@ export function AdminPage() {
                 ))
               )}
             </div>
+              );
+            })()
           )}
         </>
       )}

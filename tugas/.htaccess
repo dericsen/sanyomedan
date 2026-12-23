@@ -1,0 +1,17 @@
+RewriteEngine On
+
+# Pass Authorization header to PHP on Apache
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# Block direct web access to private config, env, and database SQL files
+RewriteRule ^(config|database|data)/ - [F,L]
+RewriteRule ^\.env - [F,L]
+
+# Route clean API URLs (/api/projects, /api/admin/overview, etc.) to api/index.php
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^api(/.*)?$ api/index.php?route=$1 [QSA,L]
+
+# Support pretty URLs (/project/PRJ001?tap=... and /admin) cleanly
+RewriteRule ^project/([^/]+)/?$ project.html?code=$1 [R=302,QSA,L]
+RewriteRule ^admin/?$ admin.html [R=302,QSA,L]

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Console — Sanyo Exhibition</title>
+    <meta
+      name="description"
+      content="Sanyo Exhibition organizer console for catalog visibility, NFC/QR booth passes, visitor tracking, and multi-sheet Excel review exports."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/style.css" />
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="index.html" class="brand-link">Sanyo Exhibition</a>
+
+        <nav aria-label="Primary navigation" class="header-nav">
+          <a href="index.html">Exhibition Floor</a>
+          <a href="index.html#featured">Featured</a>
+          <a href="index.html#catalog">Catalog</a>
+        </nav>
+
+        <div style="display:flex;align-items:center;flex-shrink:0;">
+          <a href="index.html" class="btn btn-light btn-sm">All Projects</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="admin-main"></main>
+
+    <!-- Dedicated Print-Only White-Paper Sheet for Single or Bulk Booth QR Cards -->
+    <section
+      id="qr-print-sheet"
+      aria-hidden="true"
+      class="qr-print-only"
+      style="background:#ffffff;color:#0B0B0D;padding:0.5rem;"
+    ></section>
+
+    <script type="module" src="assets/js/app-admin.js"></script>
+  </body>
+</html>

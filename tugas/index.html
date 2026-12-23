@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sanyo Exhibition — Interactive Student Game Showcase</title>
+    <meta
+      name="description"
+      content="Explore 43 student mini-game exhibits in an interactive 3D exhibition hall, launch web builds, and rate each project live via NFC or QR."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="index.html" class="brand-link">Sanyo Exhibition</a>
+
+        <nav aria-label="Primary navigation" class="header-nav">
+          <a href="index.html" class="is-active">Exhibition Floor</a>
+          <button type="button" data-scroll-target="featured">Featured</button>
+          <button type="button" data-scroll-target="catalog">Catalog</button>
+        </nav>
+
+        <div style="display:flex;align-items:center;flex-shrink:0;">
+          <button type="button" data-scroll-target="catalog" class="btn btn-light btn-sm">
+            Browse Catalog
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="floor-top" class="page-main-home">
+      <section class="hero-section">
+        <div id="hero-stage-root"></div>
+
+        <!-- 4-Column Exhibition Metrics Strip -->
+        <div class="metrics-strip">
+          <div class="container metrics-grid" style="padding-left:0;padding-right:0;">
+            <div class="metric-cell">
+              <p class="metric-label">Registered Projects</p>
+              <p id="metric-total" class="metric-value tabular-nums">—</p>
+            </div>
+            <div class="metric-cell">
+              <p class="metric-label">Playable Web Builds</p>
+              <p id="metric-playable" class="metric-value tabular-nums">—</p>
+            </div>
+            <div class="metric-cell">
+              <p class="metric-label">Visitor Ratings Logged</p>
+              <p id="metric-reviews" class="metric-value is-accent tabular-nums">—</p>
+            </div>
+            <div class="metric-cell">
+              <p class="metric-label">Exhibition Categories</p>
+              <p id="metric-categories" class="metric-value tabular-nums">6</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Featured Exhibits Section -->
+      <section id="featured" class="section-block section-divider">
+        <div class="container">
+          <div class="section-heading-row">
+            <div>
+              <p class="hero-eyebrow font-mono-tabular">Curated Highlights</p>
+              <h2 class="section-title">Featured Exhibition Floor</h2>
+            </div>
+            <p style="margin:0;font-size:0.875rem;color:#a3a3a3;">
+              Select an exhibit to launch the game, inspect its kiosk, and leave feedback.
+            </p>
+          </div>
+          <div id="featured-grid" class="cards-grid-featured"></div>
+        </div>
+      </section>
+
+      <!-- Complete Directory Section -->
+      <section id="catalog" class="section-block">
+        <div class="container">
+          <div class="catalog-toolbar">
+            <div>
+              <p class="hero-eyebrow font-mono-tabular" style="color:#a3a3a3;">Complete Directory</p>
+              <h2 class="section-title">All Exhibition Projects</h2>
+            </div>
+
+            <div class="search-controls-row">
+              <div class="input-search-wrap is-wide">
+                <svg class="input-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <path d="m21 21-4.3-4.3"></path>
+                </svg>
+                <input
+                  id="catalog-search"
+                  type="search"
+                  class="input-field has-icon"
+                  style="min-height:44px;"
+                  placeholder="Search title, code (PRJ001), PIC, NIM..."
+                  aria-label="Search projects"
+                />
+              </div>
+
+              <button id="playable-toggle-btn" type="button" class="btn btn-outline btn-sm" style="min-height:44px;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <line x1="21" x2="14" y1="4" y2="4"></line><line x1="10" x2="3" y1="4" y2="4"></line>
+                  <line x1="21" x2="12" y1="12" y2="12"></line><line x1="8" x2="3" y1="12" y2="12"></line>
+                  <line x1="21" x2="16" y1="20" y2="20"></line><line x1="12" x2="3" y1="20" y2="20"></line>
+                </svg>
+                Playable Link Only
+              </button>
+            </div>
+          </div>
+
+          <div
+            id="category-tablist"
+            role="tablist"
+            aria-label="Filter projects by category"
+            class="category-tablist no-scrollbar"
+          ></div>
+
+          <div class="font-mono-tabular" style="margin-top:1.25rem;display:flex;align-items:center;justify-content:space-between;font-size:0.75rem;color:#a3a3a3;">
+            <span id="catalog-count">Loading catalog...</span>
+            <button
+              id="reset-filters-btn"
+              type="button"
+              class="hidden"
+              style="display:inline-flex;align-items:center;gap:6px;color:#FF3B1D;cursor:pointer;"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path>
+              </svg>
+              Reset Filters
+            </button>
+          </div>
+
+          <div id="catalog-container"></div>
+        </div>
+      </section>
+
+      <footer class="site-footer">
+        <div class="container footer-inner">
+          <p class="font-mono-tabular" style="margin:0;">Sanyo Exhibition · Interactive Game Catalog</p>
+          <p style="margin:0;text-align:center;">
+            All project records loaded directly from the exhibition MySQL database.
+          </p>
+        </div>
+      </footer>
+
+      <!-- Mobile Bottom Thumb Navigation Bar -->
+      <nav aria-label="Mobile quick navigation" class="mobile-bottom-nav">
+        <button type="button" data-scroll-target="floor-top">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FF3B1D" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+          </svg>
+          <span>Spotlight</span>
+        </button>
+        <button type="button" data-scroll-target="featured">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+          </svg>
+          <span>Featured</span>
+        </button>
+        <button type="button" data-scroll-target="catalog">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect width="7" height="7" x="3" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="3" rx="1"></rect>
+            <rect width="7" height="7" x="14" y="14" rx="1"></rect><rect width="7" height="7" x="3" y="14" rx="1"></rect>
+          </svg>
+          <span>Catalog</span>
+        </button>
+      </nav>
+    </main>
+
+    <script type="module" src="assets/js/app-home.js"></script>
+  </body>
+</html>

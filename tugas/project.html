@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Exhibit Detail — Sanyo Exhibition</title>
+    <meta
+      name="description"
+      content="Inspect student game kiosk, launch playable build, and submit booth rating via NFC or QR."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="index.html" class="brand-link">Sanyo Exhibition</a>
+
+        <nav aria-label="Primary navigation" class="header-nav">
+          <a href="index.html">Exhibition Floor</a>
+          <a href="index.html#featured">Featured</a>
+          <a href="index.html#catalog">Catalog</a>
+        </nav>
+
+        <div style="display:flex;align-items:center;flex-shrink:0;">
+          <a href="index.html" class="btn btn-light btn-sm">All Projects</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="project-main" class="page-main-project"></main>
+
+    <div id="mobile-sticky-playbar" class="mobile-sticky-playbar hidden"></div>
+
+    <script type="module" src="assets/js/app-project.js"></script>
+  </body>
+</html>
